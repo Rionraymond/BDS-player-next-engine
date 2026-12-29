@@ -212,7 +212,9 @@ mod tests {
     fn long_deterministic_stream_is_chunk_boundary_invariant_and_retains_tail() {
         const TAIL_BITS: usize = 5;
         let bits = deterministic_bits(16_384 + TAIL_BITS);
-        let expected = reduce_complete_windows(&bits);
+        let expected: Vec<_> = bits.chunks_exact(WINDOW)
+            .map(|window| evaluate_window(window).unwrap())
+            .collect();
         let expected_tail = bits.len() % WINDOW;
         assert_eq!(expected_tail, TAIL_BITS);
 

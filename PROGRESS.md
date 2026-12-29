@@ -191,3 +191,9 @@ Branch: main
 - Added a deterministic 16,389-bit stream test across chunk sizes 1, 7, 13, 64, 257, and 1,024 bits. All complete-window outputs must match, and the final five bits must remain buffered.
 - These tests cover information loss and streaming determinism only. They do not validate audio fidelity, noise shaping, BDS1 payload geometry, or a PCM-free direct DSD encoder.
 - Next: design and measure a stateful rate-conversion/ternary modulation research chain against the existing DSD→PCM→BDS path at matched durations and valid BDS1 symbol counts. Do not integrate the current window reducer into production.
+
+
+## Direct DSD research test correction — 2026-12-29
+- CI run 52528218660 failed during Rust test compilation, before any test executed. The new long-stream chunk test compared the streaming reducer's `Vec<WindowResult>` with the helper's `Vec<i8>`, producing compiler error E0277.
+- Corrected the reference fixture to retain full `WindowResult` values, matching the streaming reducer output type. This changes only research-test expectations; no encoder, decoder, DSP, or BDS1 production code changed.
+- Rerun the CI pipeline and verify Rust tests, browser tests, and production build before advancing.
