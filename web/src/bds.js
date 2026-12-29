@@ -72,8 +72,8 @@ export function parseBdsHeader(headerInput, metadataInput, fileSize) {
       || metadataSize === 0 || metadataSize > MAX_METADATA_SIZE) {
     throw new Error("Unsupported BDS1 header fields.");
   }
-  if (osr === 32 && (sampleRate < 44_100 || sampleRate > 96_000)) {
-    throw new Error("BDS4 / OSR32 requires PCM rates from 44.1 kHz through 96 kHz.");
+  if (osr === 32 && sampleRate >= 192_000) {
+    throw new Error("BDS4 / OSR32 is not valid at 192 kHz or above; use BDS8 / OSR64.");
   }
   const symbolCount = frameCountBig * BigInt(channels) * BigInt(osr);
   const expectedPayloadSize = (symbolCount + 4n) / 5n;

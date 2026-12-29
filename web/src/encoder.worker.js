@@ -198,10 +198,10 @@ async function encodeWav({ file, requestedProfile, outputHandle }) {
     await init();
     const wav = await inspectWav(file);
     const profile = requestedProfile === "auto"
-      ? (wav.sampleRate >= 44_100 && wav.sampleRate <= 96_000 ? "BDS4" : "BDS8")
+      ? (wav.sampleRate < 192_000 ? "BDS4" : "BDS8")
       : requestedProfile;
-    if (profile === "BDS4" && (wav.sampleRate < 44_100 || wav.sampleRate > 96_000)) {
-      throw new Error("BDS4 requires PCM rates from 44.1 kHz through 96 kHz.");
+    if (profile === "BDS4" && wav.sampleRate >= 192_000) {
+      throw new Error("BDS4 / OSR32 is not valid at 192 kHz or above; select BDS8 / OSR64.");
     }
     const osr = profile === "BDS4" ? 32 : 64;
     const metadata = {

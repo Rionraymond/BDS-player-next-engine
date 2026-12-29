@@ -15,9 +15,11 @@ fn fixture(osr:u16)->Vec<u8>{
 #[test]fn packer_maps_five_trits(){assert_eq!(pack_five_symbols(&[-1,0,1,-1,0]),Some(46));assert_eq!(pack_five_symbols(&[0,0,0,0,0]),Some(121));assert_eq!(pack_five_symbols(&[1,1,1,1,1]),Some(242));}
 
 #[test]
-fn rejects_bds4_outside_its_rate_range() {
+fn bds4_accepts_rates_below_192khz_and_rejects_192khz() {
     let mut bytes = fixture(32);
-    bytes[8..12].copy_from_slice(&32_000u32.to_le_bytes());
+    bytes[8..12].copy_from_slice(&176_400u32.to_le_bytes());
+    assert_eq!(parse_bds(&bytes).unwrap().header.sample_rate, 176_400);
+    bytes[8..12].copy_from_slice(&192_000u32.to_le_bytes());
     assert!(parse_bds(&bytes).is_err());
 }
 

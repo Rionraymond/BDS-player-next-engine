@@ -150,3 +150,11 @@ Branch: main
 - CI run 52425092172 for commit 7933091 failed: 35/37 Node tests passed. The tracked-file test double omitted the newly required `size` property. The malformed-byte test also computed its expected CRC through the strict radix-3 validator, so it failed before reaching the streaming code under test.
 - Fixed the tracked-file double to preserve the underlying file size. The malformed-byte fixture now computes a valid CRC before injecting the invalid byte, ensuring the streaming validator itself rejects it.
 - Test-fixture corrections only; production runtime behavior is unchanged. Fresh CI validation is required.
+
+
+## PCM profile boundary alignment — 2026-12-29
+- Confirmed the active container implementation is the 44-byte BDS1 v1 layout in `rust/src/lib.rs`; the separate `rust/src/header.rs` file was not declared as a module and was unused. It contains an unrelated BDSN header layout and is scheduled for removal from the active source tree.
+- Updated active Rust header parsing, in-memory writer, and streaming writer validation: BDS4/OSR32 is accepted below 192 kHz and rejected at 192 kHz or above. BDS8/OSR64 remains valid at high PCM rates.
+- Updated the Rust DSP profile guard so BDS4 can process rates below 192 kHz; low-rate FIR design already uses a Nyquist-relative cutoff/transition policy.
+- Updated browser BDS1 header validation and automatic WAV profile selection to use BDS4 below 192 kHz and BDS8 at 192 kHz or above. Explicit BDS4 selection is rejected at or above 192 kHz.
+- Added Rust and browser regression coverage for the 176.4 kHz BDS4 boundary and mandatory BDS8 at 192 kHz. CI validation is pending; no claim of passing tests or audio quality is made yet.

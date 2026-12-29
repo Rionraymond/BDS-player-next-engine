@@ -61,7 +61,7 @@ impl Header {
         if channels!=2{return Err(Error::Unsupported("BDS1 legacy codec currently supports stereo files only"));}
         if !matches!(bit_depth,16|24){return Err(Error::Unsupported("BDS1 PCM bit depth; supported values are 16 and 24"));}
         let profile=Profile::from_osr(osr)?;
-        if profile==Profile::Bds4 && !(44_100..=96_000).contains(&sample_rate){return Err(Error::Invalid("BDS4 sample rate must be 44.1–96 kHz"));}
+        if profile==Profile::Bds4 && sample_rate >= 192_000{return Err(Error::Invalid("BDS4 / OSR32 is not valid at 192 kHz or above; use BDS8 / OSR64"));}
         if metadata_size==0||metadata_size as usize>MAX_METADATA_SIZE{return Err(Error::Invalid("BDS1 metadata size limit"));}
         let symbols=frame_count.checked_mul(channels as u64).and_then(|v|v.checked_mul(osr as u64)).ok_or(Error::Overflow("BDS1 symbol count"))?;
         let expected=symbols.checked_add(4).ok_or(Error::Overflow("BDS1 payload rounding"))?/5;
@@ -119,7 +119,7 @@ pub struct BdsWriter<W:Write+Seek>{sink:W,config:WriterConfig,metadata:Vec<u8>,p
 impl<W:Write+Seek>BdsWriter<W>{
     pub fn new(mut sink:W,config:WriterConfig,metadata:&Value)->Result<Self,Error>{
         if config.sample_rate==0||config.frame_count==0||config.channels!=2||!matches!(config.bit_depth,16|24){return Err(Error::Invalid("BDS1 writer configuration"));}
-        if config.profile==Profile::Bds4 && !(44_100..=96_000).contains(&config.sample_rate){return Err(Error::Invalid("BDS4 sample rate must be 44.1–96 kHz"));}
+        if config.profile==Profile::Bds4 && config.sample_rate >= 192_000{return Err(Error::Invalid("BDS4 / OSR32 is not valid at 192 kHz or above; use BDS8 / OSR64"));}
         if !metadata.is_object(){return Err(Error::Invalid("BDS1 metadata must be JSON object"));}
         if let Some(value)=metadata.get("osr"){if value.as_u64()!=Some(config.profile.osr() as u64){return Err(Error::Invalid("BDS1 writer metadata OSR mismatch"));}}
         if let Some(value)=metadata.get("profile"){let expected=match config.profile{Profile::Bds4=>"BDS4",Profile::Bds8=>"BDS8"};if value.as_str()!=Some(expected){return Err(Error::Invalid("BDS1 writer metadata profile mismatch"));}}
@@ -189,8 +189,8 @@ impl BdsStreamWriter {
             || !matches!(config.bit_depth, 16 | 24) {
             return Err(Error::Invalid("BDS1 writer configuration"));
         }
-        if config.profile == Profile::Bds4 && !(44_100..=96_000).contains(&config.sample_rate) {
-            return Err(Error::Invalid("BDS4 sample rate must be 44.1–96 kHz"));
+        if config.profile == Profile::Bds4 && config.sample_rate >= 192_000 {
+            return Err(Error::Invalid("BDS4 / OSR32 is not valid at 192 kHz or above; use BDS8 / OSR64"));
         }
         if !metadata.is_object() { return Err(Error::Invalid("BDS1 metadata must be JSON object")); }
         if let Some(value) = metadata.get("osr") {

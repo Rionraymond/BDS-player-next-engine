@@ -183,7 +183,7 @@ pub fn design_interpolator_for_rate(
 
 fn validate_profile_rate(profile: Profile, rate: u32) -> Result<(), DspError> {
     if rate == 0 { return Err(DspError::InvalidRate); }
-    if profile == Profile::Bds4 && !(44_100..=96_000).contains(&rate) {
+    if profile == Profile::Bds4 && rate >= 192_000 {
         return Err(DspError::InvalidProfileRate);
     }
     Ok(())
@@ -691,9 +691,11 @@ mod tests {
     }
 
     #[test]
-    fn bds8_accepts_low_rate_pcm_but_bds4_does_not() {
-        assert!(ChannelEncoder::new(Profile::Bds8, 32_000, None, None).is_ok());
-        assert!(matches!(ChannelEncoder::new(Profile::Bds4, 32_000, None, None), Err(DspError::InvalidProfileRate)));
+    fn bds4_accepts_low_rate_pcm_and_rejects_rates_at_192khz() {
+        assert!(ChannelEncoder::new(Profile::Bds4, 32_000, None, None).is_ok());
+        assert!(ChannelEncoder::new(Profile::Bds4, 176_400, None, None).is_ok());
+        assert!(matches!(ChannelEncoder::new(Profile::Bds4, 192_000, None, None), Err(DspError::InvalidProfileRate)));
+        assert!(ChannelEncoder::new(Profile::Bds8, 192_000, None, None).is_ok());
     }
 
     #[test]
