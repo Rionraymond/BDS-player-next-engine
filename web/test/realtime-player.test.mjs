@@ -230,3 +230,71 @@ test("long-file prefetch simulation stays bounded and preserves every payload of
   assert.equal(player.nextPayloadOffset, payloadSize);
   assert.equal(player.inFlightChunks, 0);
 });
+
+
+test("late prefetch completion after stop is discarded and cannot reach the worker", async () => {
+  const player = new BdsRealtimePlayer();
+  const pendingReads = [];
+  const posted = [];
+  player.active = true;
+  player.generation = 52;
+  player.info = {
+    sampleRate: 48_000, osr: 64, payloadOffset: 172, payloadSize: 2 * 512 * 1024,
+  };
+  player.file = {
+    slice(start, end) {
+      return { arrayBuffer: () => new Promise((resolve) => pendingReads.push({ start, end, resolve })) };
+    },
+  };
+  player.worker = { postMessage(message) { posted.push(message); }, terminate() {} };
+
+  player._requestMore();
+  assert.equal(pendingReads.length, 2);
+  await player.stop("", { silent: true });
+  for (const read of pendingReads) {
+    read.resolve(new Uint8Array(read.end - read.start).buffer);
+  }
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(player.active, false);
+  assert.equal(player.readBatchPending, false);
+  assert.equal(posted.length, 1, "only the explicit cancel message may be posted before termination");
+  assert.equal(posted[0].type, "cancel");
+});
+
+test("a failed prefetch read stops playback without dispatching partial batch data", async () => {
+  const player = new BdsRealtimePlayer();
+  const pendingReads = [];
+  const statuses = [];
+  player.active = true;
+  player.generation = 61;
+  player.info = {
+    sampleRate: 48_000, osr: 64, payloadOffset: 172, payloadSize: 2 * 512 * 1024,
+  };
+  player.file = {
+    slice(start, end) {
+      return {
+        arrayBuffer: () => new Promise((resolve, reject) => {
+          pendingReads.push({ start, end, resolve, reject });
+        }),
+      };
+    },
+  };
+  const posted = [];
+  player.worker = {
+    postMessage(message) { posted.push(message); },
+    terminate() {},
+  };
+  player.onStatus = (message) => statuses.push(message);
+
+  player._requestMore();
+  assert.equal(pendingReads.length, 2);
+  pendingReads[0].reject(new Error("synthetic read failure"));
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(player.active, false);
+  assert.equal(player.worker, null);
+  assert.equal(posted.filter((message) => message.type === "play-decode").length, 0);
+  assert.ok(statuses.some((message) => message.includes("Parallel payload read failed")));
+});

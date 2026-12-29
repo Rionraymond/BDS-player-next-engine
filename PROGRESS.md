@@ -48,3 +48,10 @@ Branch: main
 - Added a synthetic 16 MiB payload test that resolves each four-read batch in reverse completion order, verifies sequential transfer offsets, checks each read is at most 512 KiB, and measures peak outstanding read bytes (maximum 2 MiB). The test simulates queue drain between batches; it does not claim a real-time browser memory benchmark.
 - CI run 52418629052 exposed a test-harness accounting error: completed file reads remained counted as outstanding until after worker-message handling, even though the read promises had already resolved. This made the synthetic peak-memory assertion overcount buffers during the simulated decode handoff. The test now decrements outstanding bytes at read resolution and tracks active read count independently from the pending queue. This corrects the measurement model; it does not change player runtime code.
 - Corrected regression test and updated validation status; awaiting CI rerun.
+
+
+## Prefetch cancellation and failure-path coverage
+- Added regression coverage for stopping while a bounded parallel file-read batch is still pending. Late completions must be discarded and must not be transferred to the worker after the playback generation is invalidated.
+- Added regression coverage for a rejected read in a batch. The player must stop cleanly and must not dispatch partial batch data to the sequential decoder.
+- These tests cover cancellation/error lifecycle behavior in the browser-side scheduler; they do not replace real browser/device stress testing.
+- CI validation for these additional tests is pending.
