@@ -232,3 +232,8 @@ Branch: main
 - CI showed the new four-rate DSD→BDS test reached final BDS parsing and geometry assertions, then failed because it read `source.sample_rate`.
 - The actual documented DSF metadata field is `source.sample_rate_hz`; corrected the test to match the existing metadata schema. No encoder implementation or container output was changed.
 - Re-run the Rust, browser, and production build pipeline.
+
+
+## CI efficiency improvement — 2026-12-29
+- Added GitHub Actions cache for Cargo registry/git dependencies, Rust target artifacts, and the `wasm-pack` binary.
+- The complete validation sequence remains unchanged: Rust tests, browser tests, and production build still run on every push/PR. Cache only avoids repeated downloads/compilation; it does not skip tests.
