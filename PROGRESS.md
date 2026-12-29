@@ -113,3 +113,10 @@ Branch: main
 - The stale output callback regression now exercises the actual handler installed by the player, not a re-created guard in the test.
 - Next engineering step: tighten integrity-state lifecycle tests so finalized CRC state cannot be reused and invalid payload geometry is rejected. This is test hardening; it does not change the BDS1 wire format or decoder algorithm.
 - Device/browser qualification remains separate and is not implied by CI success.
+
+
+## Streaming integrity validation coverage
+- CI run 52423195931 passed for commit f3d9793: all player tests and the production build succeeded, including Rust/WASM setup.
+- Added focused regression tests for the separate full-file streaming validator: exact chunk boundaries and progress reporting, truncated reads, cancellation, and invalid chunk sizes.
+- This validator is distinct from playback-time incremental CRC accumulation; these tests verify its pre-validation path without changing the playback timing contract.
+- Awaiting CI for this test-only addition before proceeding.
