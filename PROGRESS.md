@@ -20,17 +20,17 @@ Branch: main
 6. Extracted playback payload coverage/CRC/padding checks into `BdsPlaybackIntegrity`, used by the worker, and added integrity unit tests. Commit `e8dbe3d`.
 7. Added lifecycle tests for stale worker messages and resource cleanup on stop. Commit `58cd928`.
 8. Added prefetch backpressure regression test for the ten-second buffer target. Commit `67845da`.
-9. Investigated CI failure in run 52417459598: AudioWorklet test VM lacked the matching Float32Array constructor, causing valid PCM blocks to be rejected; fallback test compared Float32 values with strict decimal equality. Corrected the test harness and changed fallback assertions to use a float tolerance. Commit: pending.
+9. Investigated CI failure run 52417459598. Root cause was test harness setup: the VM's AudioWorklet realm used a different Float32Array constructor, and one fallback assertion compared float32 values with strict decimal equality. Fixed both test issues in commit `812ee7c073563e331d63a69fe78d82310dbf94fa`.
 
 ## Validation status
-- Earlier production build passed at commit `c358b3b` (run 52416942865).
-- Latest test suite run 52417459598 failed on the test-harness issues documented above; source playback code was not implicated by those specific failures.
-- New corrected tests: pending CI.
+- Production build passed at commit `c358b3b` (run 52416942865).
+- Run 52417459598 failed with 3 test assertions; two AudioWorklet failures were due to cross-realm typed-array validation in the test harness, and one fallback failure was float precision in the assertion.
+- Corrected test suite is queued for CI (run 52417711940 at last check).
 - Real browser/device playback, long-duration stress, and cross-browser behavior: NOT YET VERIFIED.
 
 ## Next steps
-10. Re-run CI and fix any remaining test or build failures.
-11. Add bounded-memory/long-file simulations beyond the prefetch backpressure test.
+10. Confirm corrected test suite and production build pass in CI; repair any remaining genuine failures.
+11. Add longer-run bounded-memory simulation and repeated prefetch/drain coverage.
 12. Perform real-browser/device validation before calling the player release-ready.
 
 ## Caveats
