@@ -72,3 +72,47 @@ test("payload blocks are prefetched concurrently but transferred to the stateful
   assert.ok(posted.every((item) => item.message.bytes instanceof Uint8Array));
   assert.equal(player.readBatchPending, false);
 });
+
+
+test("stale worker messages from an older generation are ignored", () => {
+  const statuses = [];
+  const player = new BdsRealtimePlayer({ onStatus: (message) => statuses.push(message) });
+  player.active = true;
+  player.generation = 9;
+  player._handleWorkerMessage({
+    type: "error", generation: 8, message: "stale failure",
+  });
+  assert.equal(player.active, true);
+  assert.equal(statuses.length, 0);
+});
+
+test("stop terminates worker, disconnects output, closes context, and resets counters", async () => {
+  const player = new BdsRealtimePlayer();
+  const events = [];
+  player.active = true;
+  player.loading = true;
+  player.playing = true;
+  player.queuedFrames = 1234;
+  player.inFlightChunks = 2;
+  player.worker = {
+    postMessage(message) { events.push(message.type); },
+    terminate() { events.push("terminate"); },
+  };
+  player.node = {
+    port: { postMessage(message) { events.push(message.type); } },
+    disconnect() { events.push("node-disconnect"); },
+  };
+  player.gain = { disconnect() { events.push("gain-disconnect"); } };
+  player.context = { async close() { events.push("context-close"); } };
+  await player.stop("Stopped for test.");
+  assert.deepEqual(events, [
+    "cancel", "terminate", "stop", "node-disconnect", "gain-disconnect", "context-close",
+  ]);
+  assert.equal(player.active, false);
+  assert.equal(player.loading, false);
+  assert.equal(player.playing, false);
+  assert.equal(player.queuedFrames, 0);
+  assert.equal(player.inFlightChunks, 0);
+  assert.equal(player.worker, null);
+  assert.equal(player.context, null);
+});

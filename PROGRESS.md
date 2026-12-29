@@ -17,7 +17,7 @@ Branch: main
 3. Reviewed playback architecture: ordered sequential decode, four bounded parallel reads, two-second prebuffer, ten-second target queue.
 4. Added AudioWorklet tests for stereo/partial blocks, pause/resume, underruns/end, and malformed blocks. Commit `5391d5f9d1eb6fbf1850466f6127d894acc80a7b`.
 5. Expanded ScriptProcessor fallback tests for partial blocks, underruns, end notification idempotence, and malformed blocks. Commit `8d51981ed6c2c364f69c7b690ef6964015b24d6a`.
-6. Extracted playback payload coverage/CRC/padding checks into `BdsPlaybackIntegrity`, used by the worker, and added unit tests for exact ordered coverage, gaps/duplicates/out-of-order chunks, incomplete payload, CRC mismatch, invalid radix-3 bytes, and non-neutral padding. Corrected the incomplete-payload test to validate failure at finalization rather than at an otherwise valid partial update. Commit: pending.
+6. Extracted playback payload coverage/CRC/padding checks into `BdsPlaybackIntegrity`, used by the worker, and added unit tests for exact ordered coverage, gaps/duplicates/out-of-order chunks, incomplete payload, CRC mismatch, invalid radix-3 bytes, and non-neutral padding. Corrected the incomplete-payload test to validate failure at finalization rather than at an otherwise valid partial update. Commit: `e8dbe3da982677672e07b93e9cd86409c6481db6`; CI pending.
 
 ## Validation status
 - CI passed before the latest test additions (run 52416942865).
@@ -25,7 +25,7 @@ Branch: main
 - Real browser/device playback, long-duration stress, and cross-browser behavior: NOT YET VERIFIED.
 
 ## Next steps
-7. Add lifecycle tests for stop/restart and stale worker messages.
+7. Added lifecycle tests confirming stale-generation worker messages are ignored and stop tears down worker/audio resources and resets counters. Commit: pending.
 8. Add bounded-memory/long-file simulations and prefetch backpressure tests.
 9. Re-run CI after each meaningful change; update this log after each completed step.
 10. Perform real-browser/device validation before calling the player release-ready.
