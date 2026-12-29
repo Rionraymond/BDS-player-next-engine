@@ -70,3 +70,49 @@ test("fallback pause retains queue and stop clears it", () => {
   player.disconnect();
   assert.equal(context.node.disconnected, true);
 });
+
+
+test("fallback preserves a partially consumed stereo block across render callbacks", () => {
+  const context = makeContext();
+  const player = new ScriptProcessorFallback(context, 3);
+  player.port.postMessage({
+    type: "chunk", id: 3, frames: 3,
+    pcm: new Float32Array([0.1, -0.1, 0.2, -0.2, 0.3, -0.3]),
+  });
+  player.port.postMessage({ type: "play" });
+  const first = render(context.node, 2);
+  assert.deepEqual(Array.from(first[0]), [0.1, 0.2]);
+  assert.deepEqual(Array.from(first[1]), [-0.1, -0.2]);
+  assert.equal(player.queuedFrames, 1);
+  const second = render(context.node, 2);
+  assert.ok(Math.abs(second[0][0] - 0.3) < 1e-6);
+  assert.ok(Math.abs(second[1][0] + 0.3) < 1e-6);
+  assert.equal(player.queuedFrames, 0);
+});
+
+test("fallback counts underruns and emits ended only once after all frames drain", () => {
+  const context = makeContext();
+  const player = new ScriptProcessorFallback(context, 2);
+  const messages = [];
+  player.port.onmessage = (event) => messages.push(event.data);
+  player.port.postMessage({ type: "play" });
+  render(context.node, 4);
+  assert.equal(player.underruns, 1);
+  player.port.postMessage({
+    type: "chunk", id: 4, frames: 2, pcm: new Float32Array([0.2, -0.2, 0.3, -0.3]),
+  });
+  player.port.postMessage({ type: "end", totalFrames: 2 });
+  render(context.node, 4);
+  render(context.node, 4);
+  assert.equal(messages.filter((message) => message.type === "ended").length, 1);
+});
+
+test("fallback rejects malformed stereo blocks without queueing them", () => {
+  const context = makeContext();
+  const player = new ScriptProcessorFallback(context, 2);
+  const messages = [];
+  player.port.onmessage = (event) => messages.push(event.data);
+  player.port.postMessage({ type: "chunk", frames: 2, pcm: new Float32Array([1, 2, 3]) });
+  assert.equal(player.queuedFrames, 0);
+  assert.equal(messages[0].type, "error");
+});

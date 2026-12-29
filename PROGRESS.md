@@ -12,24 +12,18 @@ Branch: main
 - Record every completed engineering step here, then commit this file with the code change.
 
 ## Completed steps
-1. Restored `wav.js`, `dsf.js`, `wav-output.js`, and `output.js` required by the Vite production bundle. Commit `c358b3bdf018583ab09bda7b8e8d3d13e95712ea`.
-2. Verified CI run 52416942865: `test-and-build` succeeded, including Node tests, Rust-to-WASM compilation, and Vite production build.
-3. Reviewed realtime-player, AudioWorklet, fallback queue, and worker playback/integrity flow. Confirmed bounded four-read prefetch, ordered worker delivery, sequential decoding, two-second prebuffer, and ten-second target queue.
-4. Added isolated AudioWorklet processor tests using a mocked worklet runtime:
-   - Stereo order and partial block consumption.
-   - Pause/resume retains queued frames.
-   - Underrun accounting and end-of-stream completion.
-   - Malformed stereo block rejection.
-   - Commit: pending (this progress entry is committed with the test).
+1. Restored required worker codec modules (`wav.js`, `dsf.js`, `wav-output.js`, `output.js`). Commit `c358b3b`.
+2. CI run 52416942865 passed: Node tests, Rust-to-WASM compilation, and Vite production build.
+3. Reviewed realtime player, worker, AudioWorklet, and fallback queue; confirmed ordered sequential decode, four bounded parallel reads, two-second prebuffer, and ten-second target.
+4. Added AudioWorklet tests for stereo/partial-block behavior, pause/resume, underruns/end-of-stream, and malformed blocks. Commit `5391d5f9d1eb6fbf1850466f6127d894acc80a7b`.
+5. Expanded ScriptProcessor fallback tests for partial block consumption, underrun accounting, exactly-once end notification, and malformed block rejection. Commit: pending (this progress entry is committed with the tests).
 
 ## Validation status
-- CI production build: PASS at commit c358b3b (run 52416942865).
-- Existing tests: PASS at that commit.
-- New AudioWorklet tests: added; pending CI.
+- CI before new tests: PASS (run 52416942865).
+- AudioWorklet and expanded fallback tests: committed; pending CI.
 - Real browser/device playback, long-duration stress, and cross-browser behavior: NOT YET VERIFIED.
 
 ## Next steps
-5. Expand ScriptProcessor fallback tests for partial blocks, underruns, malformed input, and end-of-stream idempotence.
 6. Add worker-level tests for strict payload ordering, truncated chunks, CRC mismatch, invalid radix-3 bytes, neutral padding, and exact frame count.
 7. Add lifecycle tests for stop/restart and stale worker messages.
 8. Add bounded-memory/long-file simulations and prefetch backpressure tests.
@@ -37,6 +31,6 @@ Branch: main
 10. Perform real-browser/device validation before calling the player release-ready.
 
 ## Caveats
-- A corrupt late-file region may already have been heard before final CRC verification.
+- Corrupt late-file data may already have been heard before final CRC verification.
 - Direct browser playback currently supports 8–192 kHz only when AudioContext can run at the exact file rate; this is a browser player limit, not a change to BDS source-rate/container rules.
 - CI success does not establish audio transparency or bit-perfect device output.
