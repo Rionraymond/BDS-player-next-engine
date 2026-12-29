@@ -649,7 +649,7 @@ mod tests {
         assert_eq!(encoder.process(&[0.0], &[0.0]), Ok(()));
         assert_eq!(encoder.finalize(), Err(EncoderError::FrameCountMismatch));
         assert!(matches!(
-            BdsEncoder::new(Profile::Bds4, 32_000, 16, 2, metadata),
+            BdsEncoder::new(Profile::Bds4, 192_000, 16, 2, metadata),
             Err(EncoderError::Dsp(DspError::InvalidProfileRate))
         ));
     }

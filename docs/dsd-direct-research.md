@@ -65,3 +65,12 @@ A deliberately simple 8-bit window-mean prototype has been added under Rust unit
 The tests verify constant runs and alternating sequences. Most importantly, they compare 00001111 with 01010101: both have equal numbers of zeroes and ones and therefore collapse to the same neutral trit, while their transition counts differ (1 versus 7). This is a concrete counterexample showing that window mean alone discards temporal structure.
 
 The prototype emits one trit per eight input bits in this baseline experiment. That rate is not the BDS1 payload geometry of sample_rate × OSR, so it cannot be written as a compliant BDS1 stream without a separately designed rate-conversion/modulation stage. Treat this as a hypothesis test only.
+
+
+## 8. Expanded deterministic signal checks
+
+The research-only Rust module now includes a small real-DFT-bin measurement for two balanced eight-bit windows. The clustered sequence `00001111` concentrates its tested energy at the low non-DC bin, while `01010101` concentrates it at the Nyquist bin. Both have the same arithmetic mean and map to the same neutral trit in the fixed-window experiment. This is a concrete spectral counterexample to mean-only mapping, not a full-bandwidth audio measurement.
+
+A stateful eight-bit reducer was also added to test arbitrary input chunk boundaries. It retains incomplete windows between calls and must produce the same window results as contiguous processing. Invalid chunks are rejected without mutating pending state. This checks streaming determinism only; it does not make the reducer a valid BDS1 encoder.
+
+The CI failure from run 52527060457 was traced to a stale encoder test expectation: BDS4 is now allowed below 192 kHz, so testing rejection at 32 kHz contradicted the current profile policy. The test now checks rejection at the actual 192 kHz boundary. This is a test correction, not a change to profile behavior.

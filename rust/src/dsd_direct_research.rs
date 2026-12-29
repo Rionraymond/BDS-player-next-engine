@@ -1,8 +1,10 @@
-//! Research-only baseline for the user's fixed-window DSD-to-ternary idea.
+//! Research-only baseline and expanded measurements for fixed-window DSD-to-ternary mapping.
 //!
 //! This module is compiled only by Rust tests. It is deliberately NOT wired
-//! into the encoder or WASM API: fixed-window averaging discards temporal
+//! into the encoder or WASM API: averaging windows discards temporal/spectral
 //! information and cannot yet be used as a production DSD-to-BDS converter.
+
+const WINDOW: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct WindowResult {
@@ -17,10 +19,51 @@ fn evaluate_window(bits: &[u8]) -> Option<WindowResult> {
     }
     let bipolar_sum: i32 = bits.iter().map(|bit| if *bit == 1 { 1 } else { -1 }).sum();
     let mean = bipolar_sum as f64 / bits.len() as f64;
-    // Experimental dead-zone quantizer; thresholds are documented by tests.
     let trit = if mean > 0.25 { 1 } else if mean < -0.25 { -1 } else { 0 };
     let transitions = bits.windows(2).filter(|pair| pair[0] != pair[1]).count() as u32;
     Some(WindowResult { mean, trit, transitions })
+}
+
+/// Stateful fixed-window reducer used to test arbitrary input chunk boundaries.
+#[derive(Debug, Default)]
+struct WindowReducer {
+    pending: Vec<u8>,
+}
+
+impl WindowReducer {
+    fn push(&mut self, bits: &[u8]) -> Option<Vec<WindowResult>> {
+        if bits.iter().any(|bit| *bit > 1) {
+            return None;
+        }
+        self.pending.extend_from_slice(bits);
+        let complete = self.pending.len() / WINDOW;
+        let mut output = Vec::with_capacity(complete);
+        for index in 0..complete {
+            let start = index * WINDOW;
+            output.push(evaluate_window(&self.pending[start..start + WINDOW])?);
+        }
+        self.pending.drain(..complete * WINDOW);
+        Some(output)
+    }
+
+    fn pending_bits(&self) -> usize { self.pending.len() }
+}
+
+/// Unnormalised real DFT bin energy for a bipolar DSD window.
+fn dft_bin_energy(bits: &[u8], bin: usize) -> Option<f64> {
+    if bits.is_empty() || bits.iter().any(|bit| *bit > 1) || bin >= bits.len() {
+        return None;
+    }
+    let n = bits.len() as f64;
+    let mut real = 0.0;
+    let mut imag = 0.0;
+    for (index, bit) in bits.iter().enumerate() {
+        let sample = if *bit == 1 { 1.0 } else { -1.0 };
+        let phase = std::f64::consts::TAU * bin as f64 * index as f64 / n;
+        real += sample * phase.cos();
+        imag -= sample * phase.sin();
+    }
+    Some(real * real + imag * imag)
 }
 
 #[cfg(test)]
@@ -70,10 +113,51 @@ mod tests {
     #[test]
     fn window_reduction_is_explicitly_lower_rate_than_dsd() {
         let input_bits = 8_000usize;
-        let output_trits = input_bits / 8;
+        let output_trits = input_bits / WINDOW;
         assert_eq!(output_trits, 1_000);
-        assert_eq!(output_trits * 8, input_bits);
-        // One trit per eight input bits is only a research simplification;
-        // it is not the BDS1 payload symbol geometry (sample_rate * OSR).
+        assert_eq!(output_trits * WINDOW, input_bits);
+        // This is not BDS1 payload geometry (sample_rate * OSR).
+    }
+
+    #[test]
+    fn dft_separates_clustered_and_alternating_patterns() {
+        let clustered = [0, 0, 0, 0, 1, 1, 1, 1];
+        let alternating = [0, 1, 0, 1, 0, 1, 0, 1];
+        let clustered_low = dft_bin_energy(&clustered, 1).unwrap();
+        let clustered_nyquist = dft_bin_energy(&clustered, 4).unwrap();
+        let alternating_low = dft_bin_energy(&alternating, 1).unwrap();
+        let alternating_nyquist = dft_bin_energy(&alternating, 4).unwrap();
+        assert!(clustered_low > clustered_nyquist + 1.0);
+        assert!(alternating_nyquist > alternating_low + 1.0);
+        assert!(dft_bin_energy(&[0, 1], 2).is_none());
+    }
+
+    #[test]
+    fn streaming_reducer_is_invariant_to_input_chunk_boundaries() {
+        let bits = [
+            0, 0, 0, 0, 1, 1, 1, 1,
+            0, 1, 0, 1, 0, 1, 0, 1,
+            1, 1, 1, 1, 1, 1, 1, 1,
+        ];
+        let expected: Vec<_> = bits.chunks(WINDOW)
+            .map(|window| evaluate_window(window).unwrap())
+            .collect();
+
+        let mut reducer = WindowReducer::default();
+        let mut actual = Vec::new();
+        for chunk in [&bits[..3], &bits[3..11], &bits[11..16], &bits[16..]] {
+            actual.extend(reducer.push(chunk).unwrap());
+        }
+        assert_eq!(actual, expected);
+        assert_eq!(reducer.pending_bits(), 0);
+    }
+
+    #[test]
+    fn reducer_rejects_invalid_chunk_without_accepting_it() {
+        let mut reducer = WindowReducer::default();
+        assert!(reducer.push(&[0, 1, 0]).unwrap().is_empty());
+        assert_eq!(reducer.pending_bits(), 3);
+        assert!(reducer.push(&[1, 2, 0]).is_none());
+        assert_eq!(reducer.pending_bits(), 3);
     }
 }

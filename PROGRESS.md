@@ -174,3 +174,12 @@ Branch: main
 - Added an explicit information-loss test: 00001111 and 01010101 have the same window mean and both quantize to neutral, but have 1 versus 7 transitions. This demonstrates why a mean-only trit cannot preserve DSD temporal/spectral information.
 - Enabled `cargo test --manifest-path rust/Cargo.toml` in GitHub Actions so the Rust research prototype tests are actually executed in CI. These are algorithm-baseline tests, not audio-quality certification or a production direct DSD encoder.
 - Next validation: run CI, inspect all Rust/Node/WASM/Vite results, fix failures, then expand the prototype with spectral and audio-fixture measurements before considering any production integration.
+
+
+## Direct DSD research expansion and CI repair — 2026-12-29
+
+- Run 52527060457 failed in the Rust test stage: 73 tests passed and one pre-existing encoder test failed. The failing test still expected BDS4 to reject 32 kHz, contradicting the updated policy that BDS4 is valid below 192 kHz. Updated the test to check rejection at 192 kHz; production encoder/profile code was not changed.
+- Expanded the research-only fixed-window prototype with deterministic DFT-bin energy checks. The balanced clustered pattern `00001111` and alternating pattern `01010101` have the same mean but energy at different tested spectral bins, showing that mean-only quantization discards spectral information.
+- Added a stateful eight-bit window reducer and tests for arbitrary chunk boundaries, retained partial windows, and rejection of invalid input without mutating pending state.
+- These additions remain test-only and are not connected to the production encoder or WASM API. They do not establish audio fidelity, noise-shaping stability, or BDS1 payload compliance.
+- Next: rerun full CI; if green, add longer synthetic DSD pattern fixtures and compare the research reduction against the existing DSD→PCM→BDS baseline at matched duration and declared sample-rate geometry.
