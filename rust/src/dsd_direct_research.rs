@@ -66,6 +66,33 @@ fn dft_bin_energy(bits: &[u8], bin: usize) -> Option<f64> {
     Some(real * real + imag * imag)
 }
 
+
+/// Repeat a finite binary pattern without introducing random test state.
+fn repeated_pattern(pattern: &[u8], repetitions: usize) -> Vec<u8> {
+    assert!(!pattern.is_empty());
+    (0..repetitions).flat_map(|_| pattern.iter().copied()).collect()
+}
+
+/// Reduce only complete windows, matching the streaming reducer's output rule.
+fn reduce_complete_windows(bits: &[u8]) -> Vec<i8> {
+    bits.chunks_exact(WINDOW)
+        .map(|window| evaluate_window(window).expect("valid test fixture").trit)
+        .collect()
+}
+
+/// Small deterministic xorshift fixture generator; no external RNG dependency.
+fn deterministic_bits(count: usize) -> Vec<u8> {
+    let mut state = 0x6d2b_79f5u32;
+    (0..count)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            (state & 1) as u8
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,4 +187,46 @@ mod tests {
         assert!(reducer.push(&[1, 2, 0]).is_none());
         assert_eq!(reducer.pending_bits(), 3);
     }
+    #[test]
+    fn long_balanced_streams_can_collapse_to_identical_trits_despite_different_spectra() {
+        // Both 256-bit streams contain exactly 128 zeroes and 128 ones.
+        // Fixed eight-bit averaging emits neutral trits for every window.
+        let clustered = repeated_pattern(&[0, 0, 0, 0, 1, 1, 1, 1], 32);
+        let alternating = repeated_pattern(&[0, 1], 128);
+        assert_eq!(clustered.len(), 256);
+        assert_eq!(alternating.len(), 256);
+        assert_eq!(reduce_complete_windows(&clustered), vec![0; 32]);
+        assert_eq!(reduce_complete_windows(&alternating), vec![0; 32]);
+
+        // Their dominant tested bins are different: bin 32 is the
+        // period-eight component; bin 128 is the alternating/Nyquist component.
+        let clustered_periodic = dft_bin_energy(&clustered, 32).unwrap();
+        let clustered_nyquist = dft_bin_energy(&clustered, 128).unwrap();
+        let alternating_periodic = dft_bin_energy(&alternating, 32).unwrap();
+        let alternating_nyquist = dft_bin_energy(&alternating, 128).unwrap();
+        assert!(clustered_periodic > clustered_nyquist + 1.0);
+        assert!(alternating_nyquist > alternating_periodic + 1.0);
+    }
+
+    #[test]
+    fn long_deterministic_stream_is_chunk_boundary_invariant_and_retains_tail() {
+        const TAIL_BITS: usize = 5;
+        let bits = deterministic_bits(16_384 + TAIL_BITS);
+        let expected = reduce_complete_windows(&bits);
+        let expected_tail = bits.len() % WINDOW;
+        assert_eq!(expected_tail, TAIL_BITS);
+
+        // Different chunk sizes model byte-sized reads, odd-sized network/file
+        // blocks, and larger worker transfers without changing signal results.
+        for chunk_size in [1usize, 7, 13, 64, 257, 1024] {
+            let mut reducer = WindowReducer::default();
+            let mut actual = Vec::new();
+            for chunk in bits.chunks(chunk_size) {
+                actual.extend(reducer.push(chunk).unwrap());
+            }
+            assert_eq!(actual, expected, "chunk size {chunk_size}");
+            assert_eq!(reducer.pending_bits(), expected_tail, "chunk size {chunk_size}");
+        }
+    }
+
 }

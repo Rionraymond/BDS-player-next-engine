@@ -183,3 +183,11 @@ Branch: main
 - Added a stateful eight-bit window reducer and tests for arbitrary chunk boundaries, retained partial windows, and rejection of invalid input without mutating pending state.
 - These additions remain test-only and are not connected to the production encoder or WASM API. They do not establish audio fidelity, noise-shaping stability, or BDS1 payload compliance.
 - Next: rerun full CI; if green, add longer synthetic DSD pattern fixtures and compare the research reduction against the existing DSD→PCM→BDS baseline at matched duration and declared sample-rate geometry.
+
+
+## Direct DSD research: long-stream checks — 2026-12-29
+- The prior CI run 52527560466 completed successfully for commit `eaa5eb5`; Rust tests, browser tests, and the production build were green.
+- Extended the test-only research module with a 256-bit counterexample: clustered and alternating balanced streams both reduce to 32 neutral trits, while DFT measurements distinguish their dominant periodic/Nyquist bins.
+- Added a deterministic 16,389-bit stream test across chunk sizes 1, 7, 13, 64, 257, and 1,024 bits. All complete-window outputs must match, and the final five bits must remain buffered.
+- These tests cover information loss and streaming determinism only. They do not validate audio fidelity, noise shaping, BDS1 payload geometry, or a PCM-free direct DSD encoder.
+- Next: design and measure a stateful rate-conversion/ternary modulation research chain against the existing DSD→PCM→BDS path at matched durations and valid BDS1 symbol counts. Do not integrate the current window reducer into production.

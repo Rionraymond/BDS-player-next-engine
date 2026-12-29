@@ -74,3 +74,12 @@ The research-only Rust module now includes a small real-DFT-bin measurement for 
 A stateful eight-bit reducer was also added to test arbitrary input chunk boundaries. It retains incomplete windows between calls and must produce the same window results as contiguous processing. Invalid chunks are rejected without mutating pending state. This checks streaming determinism only; it does not make the reducer a valid BDS1 encoder.
 
 The CI failure from run 52527060457 was traced to a stale encoder test expectation: BDS4 is now allowed below 192 kHz, so testing rejection at 32 kHz contradicted the current profile policy. The test now checks rejection at the actual 192 kHz boundary. This is a test correction, not a change to profile behavior.
+
+
+## 9. Longer synthetic-stream counterexample and streaming determinism
+
+A 256-bit deterministic fixture now repeats the balanced clustered pattern `00001111` and compares it with a balanced alternating stream. Both produce the same 32 neutral trits under the fixed eight-bit mean reducer. The DFT checks nevertheless distinguish the period-eight component (bin 32) from the alternating/Nyquist component (bin 128). This demonstrates that the reducer can collapse distinct long-stream spectral structures into identical output; it is an intentionally adversarial research fixture, not a quality score for real DSD recordings.
+
+A second test feeds a deterministic 16,389-bit stream through chunk sizes 1, 7, 13, 64, 257, and 1,024 bits. Complete-window outputs must be identical for every chunk size, and the final five incomplete bits must remain buffered. This validates chunk-boundary determinism and partial-tail retention without performing redundant full-suite runs for each chunk size.
+
+The prototype remains test-only. The next design step is not to tune the eight-bit threshold: it is to define a stateful rate-conversion/modulation model whose symbol count matches BDS1 geometry, then compare its reconstructed output against the existing DSD→PCM→BDS reference chain on matched synthetic fixtures. No production integration is justified by these tests alone.
