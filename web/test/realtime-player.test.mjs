@@ -116,3 +116,35 @@ test("stop terminates worker, disconnects output, closes context, and resets cou
   assert.equal(player.worker, null);
   assert.equal(player.context, null);
 });
+
+
+test("prefetch backpressure keeps queued plus in-flight audio within the ten-second target", () => {
+  const player = new BdsRealtimePlayer();
+  let readCalls = 0;
+  player.active = true;
+  player.info = {
+    sampleRate: 48_000,
+    osr: 64,
+    payloadOffset: 100,
+    payloadSize: 8 * 1024 * 1024,
+  };
+  player.file = {
+    slice() {
+      readCalls += 1;
+      return { arrayBuffer: async () => new ArrayBuffer(1) };
+    },
+  };
+  player.worker = { postMessage() {} };
+
+  player.queuedFrames = 48_000 * 9;
+  player.inFlightFrames = 48_000;
+  player._requestMore();
+  assert.equal(readCalls, 0);
+  assert.equal(player.nextPayloadOffset, 0);
+
+  player.inFlightFrames = 0;
+  player.queuedFrames = 48_000 * 10;
+  player._requestMore();
+  assert.equal(readCalls, 0);
+  assert.equal(player.nextPayloadOffset, 0);
+});

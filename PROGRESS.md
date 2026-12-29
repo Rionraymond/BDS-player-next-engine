@@ -25,7 +25,7 @@ Branch: main
 - Real browser/device playback, long-duration stress, and cross-browser behavior: NOT YET VERIFIED.
 
 ## Next steps
-7. Added lifecycle tests confirming stale-generation worker messages are ignored and stop tears down worker/audio resources and resets counters. Commit: pending.
+7. Added lifecycle tests confirming stale-generation worker messages are ignored and stop tears down worker/audio resources and resets counters. Commit: `e8dbe3da982677672e07b93e9cd86409c6481db6`; CI pending.
 8. Add bounded-memory/long-file simulations and prefetch backpressure tests.
 9. Re-run CI after each meaningful change; update this log after each completed step.
 10. Perform real-browser/device validation before calling the player release-ready.
