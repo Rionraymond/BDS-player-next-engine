@@ -413,7 +413,7 @@ test("stop during pause-resume prevents a stale resume command", async () => {
   await resuming;
   assert.equal(player.active, false);
   assert.equal(player.playing, false);
-  assert.deepEqual(posted, []);
+  assert.deepEqual(posted, [{ type: "stop" }]);
 });
 
 test("stale output-node messages cannot mutate a newer playback session", () => {

@@ -87,3 +87,9 @@ Branch: main
 - A follow-up lifecycle pass found that a pending `AudioContext.resume()` in pause/resume could complete after stop and issue a stale play command. Added generation/context/node identity checks before applying the resume result.
 - Output-node message handlers now capture their playback generation and node identity so queued callbacks from a previous session cannot mutate a later session.
 - Added regression tests for stop during resume and stale output-node notifications. CI validation for this follow-up is pending.
+
+
+## CI failure diagnosis and correction
+- CI runs 52421773803 (lifecycle hardening) and 52421807219 (README clarification) both reached the Node test stage and failed the same new pause/resume regression assertion; 29 of 30 tests passed.
+- The runtime correctly posts a `stop` message to the active output node during teardown. The test incorrectly expected no message at all, conflating the expected teardown command with a stale `play` resume command.
+- Corrected the assertion to require exactly the teardown `stop` message. The key regression condition remains: no stale `play` command is emitted after resume resolves. Both failed runs are recorded as failed; this correction requires a fresh CI run.
