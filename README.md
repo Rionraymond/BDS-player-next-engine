@@ -4,7 +4,7 @@ A standalone browser-based player for BDS1 v1 `.bds` files. This repository sepa
 
 ## Features
 - Local multi-file queue with previous/next and pause/resume controls.
-- Streaming BDS1 playback with full payload CRC32 verification before audio starts.
+- Streaming BDS1 playback with incremental CRC32 accumulation during sequential decode; final payload verification completes after the final block.
 - Stateful Rust/WASM decoding in a dedicated Worker.
 - Up to four concurrent 512 KiB payload prefetch reads, delivered to the decoder in file order.
 - Ten-second playback buffer target and two-second startup prebuffer.
@@ -23,4 +23,4 @@ npm run dev
 Open `/player.html`. For production, run `npm run build` and `npm run preview`.
 
 ## Validation status
-This is an experimental development player. The browser build and tests must pass in CI before considering a release. Real-device playback, long-file stress, cross-browser compatibility, and audio-fidelity qualification remain necessary. It is not advertised as bit-perfect device output.
+This is an experimental development player. CI covers automated tests, Rust/WASM compilation, and the production web build. Real-device playback, long-duration browser stress, cross-browser compatibility, and audio-fidelity qualification remain outstanding. Because CRC32 is finalized after the final payload block, corrupted data late in a file may already have reached playback before the final integrity result is known. It is not advertised as bit-perfect device output.
