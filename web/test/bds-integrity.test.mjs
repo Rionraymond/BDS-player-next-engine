@@ -40,6 +40,7 @@ function makeFixture(lastByte = 241) {
       payloadCrc32: crc32Bytes(payload), frameCount: 1, channels: 2, osr: 32,
     },
     file: {
+      size: 57,
       slice(start, end) {
         return { arrayBuffer: async () => payload.slice(start - 44, end - 44).buffer };
       },

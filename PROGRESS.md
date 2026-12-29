@@ -142,3 +142,5 @@ Branch: main
 - Added file-size and payload-end boundary validation, plus regression coverage for a payload range extending beyond the file and for invalid radix-3 bytes encountered during streaming.
 - This prevents invalid file ranges from reaching the read loop. The parser already checks exact BDS1 container size; this adds defensive validation at the exported streaming-validator boundary.
 - CI validation for this follow-up is pending.
+
+- Follow-up review caught one test fixture not updated with the newly required File.size property (the shared makeFixture helper). Added the missing size before relying on the queued CI result; this is a test-fixture correction only.
