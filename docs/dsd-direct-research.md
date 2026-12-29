@@ -56,3 +56,12 @@ So the current route is DSD-input streaming with an internal PCM conversion stag
 ## 6. Important format constraint
 
 Do not silently change BDS1 v1, its 44-byte header, Radix-3 payload, or `.bds` extension to accommodate this experiment. If the experiment needs different internal symbol geometry, first prove it can be represented by the existing BDS1 sample-rate/OSR/frame-count contract. Otherwise, stop and document the incompatibility rather than introducing an undocumented variant.
+
+
+## 7. First prototype baseline (test-only)
+
+A deliberately simple 8-bit window-mean prototype has been added under Rust unit tests. It interprets DSD 0 as -1 and DSD 1 as +1, computes the mean of each eight-bit window, and quantizes means above +0.25 to +1, below -0.25 to -1, and the central region to 0. It is not linked into the production encoder.
+
+The tests verify constant runs and alternating sequences. Most importantly, they compare 00001111 with 01010101: both have equal numbers of zeroes and ones and therefore collapse to the same neutral trit, while their transition counts differ (1 versus 7). This is a concrete counterexample showing that window mean alone discards temporal structure.
+
+The prototype emits one trit per eight input bits in this baseline experiment. That rate is not the BDS1 payload geometry of sample_rate × OSR, so it cannot be written as a compliant BDS1 stream without a separately designed rate-conversion/modulation stage. Treat this as a hypothesis test only.

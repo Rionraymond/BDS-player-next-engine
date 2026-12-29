@@ -21,6 +21,8 @@ jobs:
       - name: Install dependencies
         working-directory: web
         run: npm install --no-audit --no-fund
+      - name: Run Rust tests
+        run: cargo test --manifest-path rust/Cargo.toml
       - name: Run player tests
         working-directory: web
         run: npm test

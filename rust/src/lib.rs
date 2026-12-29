@@ -457,3 +457,7 @@ mod tests {
         assert_eq!(streamed, payload);
     }
 }
+
+// Research-only DSD mapping tests; never compiled into the production library.
+#[cfg(test)]
+mod dsd_direct_research;

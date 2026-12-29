@@ -166,3 +166,11 @@ Branch: main
 - Added a design note separating a simple block-average experiment from a viable direct PDM-to-ternary modulator. A fixed-window average must not be treated as a production mapping because it discards bit ordering/temporal information and may alter the DSD noise-shaping spectrum.
 - No production encoder behavior or BDS1 wire format was changed in this investigation step. The next step is to build a separately named research prototype and compare it against the current DSD→PCM→BDS baseline using deterministic patterns, tones, silence, and spectral/noise measurements before considering integration.
 - CI run 52524208504 passed for HEAD `dacc7c1` (Node tests, Rust/WASM build, and Vite production build).
+
+
+## Direct DSD-to-ternary prototype baseline tests — 2026-12-29
+- Added a test-only research prototype for the proposed DSD polarity convention (0→-1, 1→+1) and fixed 8-bit window mean quantization. It is deliberately excluded from the production encoder and WASM API.
+- Added deterministic tests for constant-zero/constant-one runs, alternating 01/10 sequences, symmetric threshold behavior, invalid bit rejection, and the reduced output-rate geometry.
+- Added an explicit information-loss test: 00001111 and 01010101 have the same window mean and both quantize to neutral, but have 1 versus 7 transitions. This demonstrates why a mean-only trit cannot preserve DSD temporal/spectral information.
+- Enabled `cargo test --manifest-path rust/Cargo.toml` in GitHub Actions so the Rust research prototype tests are actually executed in CI. These are algorithm-baseline tests, not audio-quality certification or a production direct DSD encoder.
+- Next validation: run CI, inspect all Rust/Node/WASM/Vite results, fix failures, then expand the prototype with spectral and audio-fixture measurements before considering any production integration.
