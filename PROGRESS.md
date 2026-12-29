@@ -204,3 +204,11 @@ Branch: main
 - Added test-only geometry helpers and tests for DSD64/128/256/512 one-second symbol rates, BDS1 frame-aligned output counts, and checked-integer overflow.
 - Added a finite-file counterexample: for 65 DSD bits, the current BDS1 mapping declares 5 PCM frames and 320 symbols/channel; naïve ceil(65×640/147) produces only 283 symbols. A direct path must explicitly preserve BDS1 frame geometry and define its final-frame/tail behavior.
 - This stage specifies output counts only; it does not implement a direct filter/modulator or prove signal fidelity. The next step is to design the stateful fused rate-conversion and ternary-quantization model, including delay, stereo ordering, and tail handling, before implementation.
+
+
+## Parallel DSD→BDS and player development — 2026-12-29
+- Strengthened DSD→BDS block streaming with a deterministic 8,193-bit stereo fixture. The regression compares one large input block against irregular 1/7/13/64/255-byte blocks and requires byte-identical completed BDS1 output and correct BDS8 frame/payload geometry.
+- Expanded the browser player UI with queue search, per-track removal, clear queue, file drag-and-drop, shuffle order, repeat off/all/one, and keyboard shortcuts. These controls only manage the local in-memory queue; browser reload persistence is not claimed.
+- Added isolated queue-order helpers and deterministic unit tests. Playback still uses the existing ordered worker decoder, incremental CRC32, and AudioWorklet/ScriptProcessor output.
+- The player remains a BDS1 playback app, not yet a general multi-format music player. WAV/DSF source conversion lives in the worker; FLAC/MP3/AAC/OGG/Opus/AIFF import is not claimed.
+- Direct DSD-to-BDS remains a research item: the current stream encoder filters/resamples DSD through PCM blocks before BDS modulation. This commit improves and validates block-stream determinism; it does not introduce a PCM-free direct PDM modulator.

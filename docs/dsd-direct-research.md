@@ -92,3 +92,10 @@ For the supported DSD rate mappings, the existing converter maps DSD input to PC
 Finite files must still follow the BDS1 header's frame geometry: `frame_count = ceil(input_bits × 10 / 147)`, then `symbol_count_per_channel = frame_count × 64`. For a deliberately short 65-bit fixture, that means 5 frames and 320 symbols per channel; a naïve single-ratio `ceil(65 × 640 / 147)` calculation produces only 283 symbols. A direct converter therefore needs a defined frame-aligned flush/tail policy, not just a rational sample-rate conversion.
 
 Tests now cover all four supported rate mappings, exact one-second symbol counts, the 65-bit finite-file counterexample, and checked-integer overflow. This establishes count geometry only. It does not specify the filter, noise-transfer function, symbol ordering, stereo phase alignment, or finite-stream delay treatment needed for an actual fused direct DSD→BDS modulator.
+
+
+## 11. DSD-to-BDS block-stream regression coverage
+
+The existing `DsdBdsBlockEncoder` already accepts stereo DSF bit blocks and returns bounded BDS payload chunks without creating a complete intermediate PCM file. Internally it still filters/resamples into PCM working blocks before the BDS modulator. This distinction is important: a DSD-input streaming API is not proof of a PCM-free fused PDM-to-ternary algorithm.
+
+A new deterministic 8,193-bit stereo test compares the byte-identical BDS1 result generated from one large input block with the result generated from irregular block sizes. It also checks the expected BDS8 frame count and Radix-3 payload size. This makes streaming boundaries a validated part of the current DSD→BDS reference path while the separate fused/direct algorithm remains under research.

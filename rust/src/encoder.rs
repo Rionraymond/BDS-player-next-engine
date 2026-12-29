@@ -775,4 +775,56 @@ mod tests {
         assert_eq!(parsed.header.frame_count, 5);
     }
 
+    #[test]
+    fn dsd_bds_block_encoder_is_chunk_boundary_invariant() {
+        let sample_count = 8_193u64;
+        let byte_count = sample_count.div_ceil(8) as usize;
+        let left: Vec<u8> = (0..byte_count)
+            .map(|index| ((index as u32).wrapping_mul(73).wrapping_add(0x55) ^ (index as u32 >> 1)) as u8)
+            .collect();
+        let right: Vec<u8> = (0..byte_count)
+            .map(|index| ((index as u32).wrapping_mul(41).wrapping_add(0xaa) ^ (index as u32 >> 2)) as u8)
+            .collect();
+
+        let encode = |chunk_sizes: &[usize]| {
+            let mut encoder = DsdBdsBlockEncoder::new(
+                2_822_400, sample_count, 24,
+                serde_json::json!({"source_name":"chunk-invariance-fixture.dsf"}),
+            ).unwrap();
+            let mut output = encoder.prefix();
+            let mut offset = 0usize;
+            let mut size_index = 0usize;
+            while offset < byte_count {
+                let size = chunk_sizes[size_index % chunk_sizes.len()].max(1);
+                let end = (offset + size).min(byte_count);
+                let valid_bits = ((end - offset) * 8)
+                    .min((sample_count as usize) - offset * 8) as u32;
+                output.extend(encoder.process_dsf_block(
+                    &left[offset..end], &right[offset..end], valid_bits,
+                ).unwrap());
+                offset = end;
+                size_index += 1;
+            }
+            output.extend(encoder.flush_dsd().unwrap());
+            output.extend(encoder.flush_dsp().unwrap());
+            let final_parts = encoder.finalize().unwrap();
+            apply_stream_final_parts(&mut output, &final_parts);
+            output
+        };
+
+        let one_block = encode(&[byte_count]);
+        let irregular_blocks = encode(&[1, 7, 13, 64, 255]);
+        assert_eq!(irregular_blocks, one_block);
+
+        let parsed = parse_bds(&one_block).unwrap();
+        let expected_frames = sample_count.checked_mul(10).unwrap().div_ceil(147);
+        assert_eq!(parsed.header.sample_rate, 192_000);
+        assert_eq!(parsed.header.osr, 64);
+        assert_eq!(parsed.header.frame_count, expected_frames);
+        assert_eq!(
+            parsed.header.payload_size,
+            (expected_frames * 2 * 64).div_ceil(5),
+        );
+    }
+
 }
