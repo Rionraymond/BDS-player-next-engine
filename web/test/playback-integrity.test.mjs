@@ -68,3 +68,27 @@ test("playback integrity rejects non-neutral padding", () => {
   integrity.update(0, payload);
   assert.throws(() => integrity.finalize(), /non-neutral radix-3 padding/);
 });
+
+
+test("playback integrity state is single-use after successful finalization", () => {
+  const { payload, integrity } = fixture();
+  integrity.update(0, payload);
+  const expected = crc32Bytes(payload);
+  assert.equal(integrity.finalize(), expected);
+  assert.throws(() => integrity.finalize(), /already finalized/);
+  assert.throws(() => integrity.update(0, payload), /already finalized/);
+});
+
+test("playback integrity rejects invalid payload geometry at construction", () => {
+  const invalidCases = [
+    { payloadSize: 0, expectedCrc32: 0, frameCount: 1, channels: 2, osr: 32 },
+    { payloadSize: 13, expectedCrc32: 0, frameCount: 0, channels: 2, osr: 32 },
+    { payloadSize: 13, expectedCrc32: 0, frameCount: 1, channels: 1, osr: 32 },
+    { payloadSize: 13, expectedCrc32: 0, frameCount: 1, channels: 2, osr: 16 },
+    { payloadSize: 13, expectedCrc32: -1, frameCount: 1, channels: 2, osr: 32 },
+    { payloadSize: 13, expectedCrc32: 0x1_0000_0000, frameCount: 1, channels: 2, osr: 32 },
+  ];
+  for (const options of invalidCases) {
+    assert.throws(() => new BdsPlaybackIntegrity(options), /Invalid BDS1 playback integrity geometry/);
+  }
+});

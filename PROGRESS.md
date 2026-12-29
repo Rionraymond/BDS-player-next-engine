@@ -105,3 +105,11 @@ Branch: main
 - CRC32 coverage is checked against exact contiguous payload offsets; final comparison and neutral padding validation occur before playback is reported complete, not before early audio is heard.
 - Stop invalidates playback generations and discards late prefetch completions; worker/output callbacks are generation-scoped.
 - Remaining qualification gaps: real browser audio output, long-duration playback under memory pressure, browser-specific AudioContext rate behavior, and audio-fidelity measurements. These cannot be established by Node CI alone.
+
+
+## Verified build and next integrity-hardening step
+- Confirmed CI run 52422576474 for commit 0394237 completed successfully.
+- Confirmed CI run 52422841675 for HEAD commit 412462a completed successfully. Its Node player tests and production build steps both passed; Rust/WASM setup and build pipeline completed successfully.
+- The stale output callback regression now exercises the actual handler installed by the player, not a re-created guard in the test.
+- Next engineering step: tighten integrity-state lifecycle tests so finalized CRC state cannot be reused and invalid payload geometry is rejected. This is test hardening; it does not change the BDS1 wire format or decoder algorithm.
+- Device/browser qualification remains separate and is not implied by CI success.
