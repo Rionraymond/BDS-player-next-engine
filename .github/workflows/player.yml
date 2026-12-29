@@ -42,3 +42,19 @@ jobs:
       - name: Build player
         working-directory: web
         run: npm run build
+      - name: Assemble portable Windows package
+        run: |
+          mkdir -p release/BDS-Player-Windows/dist
+          cp -R web/dist/. release/BDS-Player-Windows/dist/
+          cp release/windows/Start-BDS.bat release/BDS-Player-Windows/
+          cp release/windows/LocalServer.ps1 release/BDS-Player-Windows/
+          cp release/windows/README.txt release/BDS-Player-Windows/
+          cd release
+          zip -qr BDS-Player-Windows.zip BDS-Player-Windows
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: BDS-Player-Windows
+          path: release/BDS-Player-Windows.zip
+          if-no-files-found: error
+          retention-days: 30
