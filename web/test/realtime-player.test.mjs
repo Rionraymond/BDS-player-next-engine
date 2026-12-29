@@ -160,6 +160,7 @@ test("long-file prefetch simulation stays bounded and preserves every payload of
   let peakOutstanding = 0;
   let peakOutstandingBytes = 0;
   let outstandingBytes = 0;
+  let outstandingReads = 0;
 
   player.active = true;
   player.generation = 41;
@@ -174,9 +175,14 @@ test("long-file prefetch simulation stays bounded and preserves every payload of
       const count = end - start;
       return {
         arrayBuffer: () => new Promise((resolve) => {
-          pendingReads.push({ start, end, count, resolve });
+          pendingReads.push({ start, end, count, resolve: (buffer) => {
+            outstandingBytes -= count;
+            outstandingReads -= 1;
+            resolve(buffer);
+          } });
           outstandingBytes += count;
-          peakOutstanding = Math.max(peakOutstanding, pendingReads.length);
+          outstandingReads += 1;
+          peakOutstanding = Math.max(peakOutstanding, outstandingReads);
           peakOutstandingBytes = Math.max(peakOutstandingBytes, outstandingBytes);
         }),
       };
@@ -200,8 +206,6 @@ test("long-file prefetch simulation stays bounded and preserves every payload of
       read.resolve(new Uint8Array(read.count).buffer);
     }
     await new Promise((resolve) => setImmediate(resolve));
-    outstandingBytes -= batch.reduce((sum, read) => sum + read.count, 0);
-
     const jobs = [...player.jobs.entries()];
     for (const [jobId, frames] of jobs) {
       player._handleWorkerMessage({
