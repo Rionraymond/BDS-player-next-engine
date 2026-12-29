@@ -148,3 +148,81 @@ test("prefetch backpressure keeps queued plus in-flight audio within the ten-sec
   assert.equal(readCalls, 0);
   assert.equal(player.nextPayloadOffset, 0);
 });
+
+
+test("long-file prefetch simulation stays bounded and preserves every payload offset", async () => {
+  const player = new BdsRealtimePlayer();
+  const chunkBytes = 512 * 1024;
+  const totalChunks = 32;
+  const payloadSize = chunkBytes * totalChunks;
+  const pendingReads = [];
+  const transferredOffsets = [];
+  let peakOutstanding = 0;
+  let peakOutstandingBytes = 0;
+  let outstandingBytes = 0;
+
+  player.active = true;
+  player.generation = 41;
+  player.info = {
+    sampleRate: 48_000,
+    osr: 64,
+    payloadOffset: 44 + 128,
+    payloadSize,
+  };
+  player.file = {
+    slice(start, end) {
+      const count = end - start;
+      return {
+        arrayBuffer: () => new Promise((resolve) => {
+          pendingReads.push({ start, end, count, resolve });
+          outstandingBytes += count;
+          peakOutstanding = Math.max(peakOutstanding, pendingReads.length);
+          peakOutstandingBytes = Math.max(peakOutstandingBytes, outstandingBytes);
+        }),
+      };
+    },
+  };
+  player.worker = {
+    postMessage(message) {
+      if (message.type === "play-decode") transferredOffsets.push(message.offset);
+    },
+  };
+
+  let completed = 0;
+  while (completed < totalChunks) {
+    player._requestMore();
+    assert.ok(pendingReads.length <= 4, "no more than four reads may be outstanding");
+    assert.ok(pendingReads.every((read) => read.count <= chunkBytes));
+
+    const batch = pendingReads.splice(0);
+    assert.ok(batch.length > 0, "prefetch should make progress until payload is exhausted");
+    for (const read of [...batch].reverse()) {
+      read.resolve(new Uint8Array(read.count).buffer);
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+    outstandingBytes -= batch.reduce((sum, read) => sum + read.count, 0);
+
+    const jobs = [...player.jobs.entries()];
+    for (const [jobId, frames] of jobs) {
+      player._handleWorkerMessage({
+        type: "playback-chunk",
+        generation: player.generation,
+        jobId,
+        frames,
+        pcm: new Float32Array(frames * 2),
+      });
+      completed += 1;
+    }
+    // Simulate the audio renderer consuming the queued frames between batches.
+    player.queuedFrames = 0;
+  }
+
+  assert.equal(completed, totalChunks);
+  assert.equal(peakOutstanding, 4);
+  assert.ok(peakOutstandingBytes <= 4 * chunkBytes);
+  assert.deepEqual(transferredOffsets, Array.from(
+    { length: totalChunks }, (_, index) => index * chunkBytes,
+  ));
+  assert.equal(player.nextPayloadOffset, payloadSize);
+  assert.equal(player.inFlightChunks, 0);
+});

@@ -25,13 +25,14 @@ Branch: main
 ## Validation status
 - Production build passed at commit `c358b3b` (run 52416942865).
 - Run 52417459598 failed with 3 test assertions; two AudioWorklet failures were due to cross-realm typed-array validation in the test harness, and one fallback failure was float precision in the assertion.
-- Run 52417711940 completed with 22/23 tests passing. Remaining failure was another strict equality check against Float32Array output in the AudioWorklet partial-block test; this was a test precision issue, not a playback-order failure. Replaced those comparisons with 1e-6 tolerances in the follow-up fix.
+- Run 52417711940 completed with 22/23 tests passing. Remaining failure was another strict equality check against Float32Array output in the AudioWorklet partial-block test; this was a test precision issue, not a playback-order failure. Replaced those comparisons with 1e-6 tolerances in commit `7b9f2fb`.
+10. Run 52418103454 passed: all Node tests, Rust-to-WASM compilation, and Vite production build succeeded.
 - Real browser/device playback, long-duration stress, and cross-browser behavior: NOT YET VERIFIED.
 
 ## Next steps
-10. Fix remaining Float32 precision assertion from run 52417711940; submit a fresh CI run.
-11. After CI passes, add longer-run bounded-memory simulation and repeated prefetch/drain coverage.
-12. Perform real-browser/device validation before calling the player release-ready.
+11. Add longer-run bounded-memory simulation and repeated prefetch/drain coverage; this regression test is now added locally to the test suite.
+12. Validate the long-file simulation in CI and fix any genuine defects.
+13. Perform real-browser/device validation before calling the player release-ready.
 
 ## Caveats
 - Corrupt late-file data may already have been heard before final CRC verification.
@@ -41,3 +42,8 @@ Branch: main
 
 ## Latest follow-up
 - Run 52417711940 failed only the first AudioWorklet partial-block assertion: strict decimal equality was inappropriate for Float32 output (`0.1` is represented approximately). All other 22 tests passed. The assertion is now changed to epsilon comparisons; awaiting validation in the next CI run.
+
+
+## Long-file simulation added
+- Added a synthetic 16 MiB payload test that resolves each four-read batch in reverse completion order, verifies sequential transfer offsets, checks each read is at most 512 KiB, and measures peak outstanding read bytes (maximum 2 MiB). The test simulates queue drain between batches; it does not claim a real-time browser memory benchmark.
+- Validation pending in CI for the current commit.
