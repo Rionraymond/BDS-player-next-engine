@@ -24,7 +24,7 @@ test("realtime playback cannot bypass the two-second prebuffer", () => {
   assert.equal(player.loading, false);
   assert.equal(player.playRequested, false);
   assert.deepEqual(messages, [{ type: "play" }]);
-  assert.equal(statuses.at(-1), "Playing BDS1 · CRC32 verified · adaptive buffer active.");
+  assert.equal(statuses.at(-1), "Playing BDS1 · CRC32 check running in background · adaptive buffer active.");
 });
 
 test("payload blocks are prefetched concurrently but transferred to the stateful decoder in file order", async () => {

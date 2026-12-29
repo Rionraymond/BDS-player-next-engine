@@ -262,7 +262,7 @@ export class BdsRealtimePlayer {
     const batch = [];
     let batchFrames = estimatedQueuedFrames;
     while (this.nextPayloadOffset < this.info.payloadSize
-        && this.inFlightChunks + batch.length < PLAYBACK_MAX_IN_FLIGHT
+        && this.inFlightChunks < PLAYBACK_MAX_IN_FLIGHT
         && batchFrames < targetFrames) {
       const count = Math.min(PLAYBACK_CHUNK_BYTES, this.info.payloadSize - this.nextPayloadOffset);
       const offset = this.nextPayloadOffset;
