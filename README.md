@@ -3,9 +3,10 @@
 A standalone browser-based player for BDS1 v1 `.bds` files. This repository separates playback from the broader BDS Studio application while retaining the Rust/WASM decoder and the original container implementation.
 
 ## Features
-- Local multi-file queue with previous/next and pause/resume controls.
+- Local multi-file queue with search, per-track removal, clear queue, drag-and-drop, shuffle, repeat, keyboard shortcuts, and pause/resume controls.
 - Streaming BDS1 playback with incremental CRC32 accumulation during sequential decode; final payload verification completes after the final block.
 - Stateful Rust/WASM decoding in a dedicated Worker.
+- Current supported player input: BDS1 v1 `.bds`; WAV/DSF conversion is handled by the separate encoder worker. Other codecs are not yet available in the player.
 - Up to four concurrent 512 KiB payload prefetch reads, delivered to the decoder in file order.
 - Ten-second playback buffer target and two-second startup prebuffer.
 - AudioWorklet output with a ScriptProcessor compatibility fallback.

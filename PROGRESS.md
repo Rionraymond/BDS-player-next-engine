@@ -212,3 +212,11 @@ Branch: main
 - Added isolated queue-order helpers and deterministic unit tests. Playback still uses the existing ordered worker decoder, incremental CRC32, and AudioWorklet/ScriptProcessor output.
 - The player remains a BDS1 playback app, not yet a general multi-format music player. WAV/DSF source conversion lives in the worker; FLAC/MP3/AAC/OGG/Opus/AIFF import is not claimed.
 - Direct DSD-to-BDS remains a research item: the current stream encoder filters/resamples DSD through PCM blocks before BDS modulation. This commit improves and validates block-stream determinism; it does not introduce a PCM-free direct PDM modulator.
+
+
+## Follow-up validation for player modes and DSD rate coverage — 2026-12-29
+- Refined shuffle/repeat navigation availability so Next/Previous buttons reflect the actual shuffle cursor and repeat mode, including single-track queues.
+- Updated the progress element's accessible percentage as audio advances.
+- Corrected the shuffle-boundary unit test to assert the real contract (current track first, all queue indexes included exactly once) instead of assuming a particular Fisher–Yates permutation.
+- Added DSD→BDS stream tests for DSD64/128/256/512 input rate mappings. Each fixture checks the expected PCM sample-rate metadata, BDS8/OSR64 selection, finite 65-bit frame count, and exact payload geometry.
+- These tests validate the existing DSD block-stream implementation; they do not claim a PCM-free fused modulator or full-band audio fidelity.

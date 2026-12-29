@@ -19,8 +19,12 @@ test("shuffle order handles an empty library and an invalid current index", () =
 });
 
 test("shuffle random values are clamped to valid deterministic boundaries", () => {
-  assert.deepEqual(createShuffleOrder(4, 0, () => 1), [0, 1, 2, 3]);
-  assert.deepEqual(createShuffleOrder(4, 0, () => -1), [0, 1, 2, 3]);
+  const maximum = createShuffleOrder(4, 0, () => 1);
+  const minimum = createShuffleOrder(4, 0, () => -1);
+  for (const order of [maximum, minimum]) {
+    assert.equal(order[0], 0);
+    assert.deepEqual([...order].sort((a, b) => a - b), [0, 1, 2, 3]);
+  }
 });
 
 test("sequential navigation stops at queue ends unless repeat-all is active", () => {

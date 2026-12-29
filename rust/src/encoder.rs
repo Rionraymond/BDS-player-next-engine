@@ -827,4 +827,40 @@ mod tests {
         );
     }
 
+    #[test]
+    fn dsd_bds_block_encoder_supports_all_mapped_dsd_rates_and_preserves_geometry() {
+        let mappings = [
+            (2_822_400u32, 192_000u32),
+            (5_644_800, 384_000),
+            (11_289_600, 768_000),
+            (22_579_200, 1_536_000),
+        ];
+        let sample_count = 65u64;
+        let left = [0x55u8, 0xaa, 0x0f, 0xf0, 0x33, 0xcc, 0x5a, 0xa5, 0xff];
+        let right = [0xaau8, 0x55, 0xf0, 0x0f, 0xcc, 0x33, 0xa5, 0x5a, 0x00];
+
+        for (native_rate, expected_pcm_rate) in mappings {
+            let mut encoder = DsdBdsBlockEncoder::new(
+                native_rate, sample_count, 24,
+                serde_json::json!({"source_name":"multi-rate-dsd-fixture.dsf"}),
+            ).unwrap();
+            let mut output = encoder.prefix();
+            output.extend(encoder.process_dsf_block(&left[..4], &right[..4], 32).unwrap());
+            output.extend(encoder.process_dsf_block(&left[4..8], &right[4..8], 32).unwrap());
+            output.extend(encoder.process_dsf_block(&left[8..], &right[8..], 1).unwrap());
+            output.extend(encoder.flush_dsd().unwrap());
+            output.extend(encoder.flush_dsp().unwrap());
+            let final_parts = encoder.finalize().unwrap();
+            apply_stream_final_parts(&mut output, &final_parts);
+
+            let parsed = parse_bds(&output).unwrap();
+            assert_eq!(parsed.header.sample_rate, expected_pcm_rate);
+            assert_eq!(parsed.header.osr, 64);
+            assert_eq!(parsed.header.bit_depth, 24);
+            assert_eq!(parsed.header.frame_count, 5);
+            assert_eq!(parsed.header.payload_size, (5u64 * 2 * 64).div_ceil(5));
+            assert_eq!(parsed.metadata["source"]["sample_rate"], native_rate);
+        }
+    }
+
 }

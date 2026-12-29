@@ -177,6 +177,21 @@ function previousIndex() {
   return previousSequentialIndex(currentIndex, tracks.length, repeatMode);
 }
 
+function canGoNext() {
+  if (currentIndex < 0 || switching) return false;
+  if (shuffleEnabled) {
+    return shuffleCursor + 1 < shuffleOrder.length
+      || (repeatMode === "all" && tracks.length > 1);
+  }
+  return currentIndex < tracks.length - 1 || repeatMode === "all";
+}
+
+function canGoPrevious() {
+  if (currentIndex < 0 || switching) return false;
+  if (shuffleEnabled && shuffleCursor > 0) return true;
+  return currentIndex > 0 || repeatMode === "all";
+}
+
 async function playTrack(index, { preserveShuffle = false } = {}) {
   if (!Number.isInteger(index) || index < 0 || index >= tracks.length || switching) return;
   if (shuffleEnabled && !preserveShuffle) syncShuffleOrder(index);
@@ -192,6 +207,7 @@ async function playTrack(index, { preserveShuffle = false } = {}) {
   elapsedElement.textContent = "00:00";
   durationElement.textContent = "00:00";
   progressFill.style.width = "0%";
+  $(".progress").setAttribute("aria-valuenow", "0");
   bufferElement.textContent = "Reading header and metadata…";
   renderQueue();
   try {
@@ -218,10 +234,8 @@ async function playTrack(index, { preserveShuffle = false } = {}) {
     switching = false;
     renderQueue();
     playButton.disabled = !player.supported || !player.active;
-    previousButton.disabled = currentIndex < 0
-      || (!shuffleEnabled && currentIndex === 0 && repeatMode !== "all");
-    nextButton.disabled = currentIndex < 0
-      || (!shuffleEnabled && currentIndex === tracks.length - 1 && repeatMode !== "all");
+    previousButton.disabled = !canGoPrevious();
+    nextButton.disabled = !canGoNext();
   }
 }
 
@@ -241,6 +255,7 @@ async function removeTrack(index) {
     elapsedElement.textContent = "00:00";
     durationElement.textContent = "00:00";
     progressFill.style.width = "0%";
+    $(".progress").setAttribute("aria-valuenow", "0");
     bufferElement.textContent = "Realtime decoder · stereo PCM ring buffer · AudioWorklet output";
     setStatus("Queue is empty.");
   } else if (wasCurrent) {
@@ -271,6 +286,7 @@ async function clearQueue() {
   elapsedElement.textContent = "00:00";
   durationElement.textContent = "00:00";
   progressFill.style.width = "0%";
+  $(".progress").setAttribute("aria-valuenow", "0");
   bufferElement.textContent = "Realtime decoder · stereo PCM ring buffer · AudioWorklet output";
   setStatus("Queue cleared.");
   renderQueue();
@@ -306,7 +322,9 @@ const player = new BdsRealtimePlayer({
     const elapsed = Math.min(total, playedSeconds);
     elapsedElement.textContent = formatTime(elapsed);
     durationElement.textContent = formatTime(total);
-    progressFill.style.width = total > 0 ? `${(elapsed / total) * 100}%` : "0%";
+    const percent = total > 0 ? Math.min(100, (elapsed / total) * 100) : 0;
+    progressFill.style.width = `${percent}%`;
+    $(".progress").setAttribute("aria-valuenow", String(Math.round(percent)));
     bufferElement.textContent = `Buffer ${queuedSeconds.toFixed(1)} s · ${underruns} underruns · CRC32 checking`;
   },
   onState: (state) => {
@@ -315,10 +333,8 @@ const player = new BdsRealtimePlayer({
     playButton.textContent = state.loading ? "…" : state.active && state.playing ? "Ⅱ" : "▶";
     playButton.setAttribute("aria-label", state.active && state.playing ? "Pause" : "Play");
     playButton.title = state.active && state.playing ? "Pause" : "Play";
-    previousButton.disabled = currentIndex < 0 || switching
-      || (!shuffleEnabled && currentIndex === 0 && repeatMode !== "all" && shuffleCursor === 0);
-    nextButton.disabled = currentIndex < 0 || switching
-      || (!shuffleEnabled && currentIndex === tracks.length - 1 && repeatMode !== "all");
+    previousButton.disabled = !canGoPrevious();
+    nextButton.disabled = !canGoNext();
     renderQueue();
   },
   onEnded: () => {
