@@ -25,15 +25,19 @@ Branch: main
 ## Validation status
 - Production build passed at commit `c358b3b` (run 52416942865).
 - Run 52417459598 failed with 3 test assertions; two AudioWorklet failures were due to cross-realm typed-array validation in the test harness, and one fallback failure was float precision in the assertion.
-- Corrected test suite is queued for CI (run 52417711940 at last check).
+- Run 52417711940 completed with 22/23 tests passing. Remaining failure was another strict equality check against Float32Array output in the AudioWorklet partial-block test; this was a test precision issue, not a playback-order failure. Replaced those comparisons with 1e-6 tolerances in the follow-up fix.
 - Real browser/device playback, long-duration stress, and cross-browser behavior: NOT YET VERIFIED.
 
 ## Next steps
-10. Confirm corrected test suite and production build pass in CI; repair any remaining genuine failures.
-11. Add longer-run bounded-memory simulation and repeated prefetch/drain coverage.
+10. Fix remaining Float32 precision assertion from run 52417711940; submit a fresh CI run.
+11. After CI passes, add longer-run bounded-memory simulation and repeated prefetch/drain coverage.
 12. Perform real-browser/device validation before calling the player release-ready.
 
 ## Caveats
 - Corrupt late-file data may already have been heard before final CRC verification.
 - Direct browser playback currently supports 8–192 kHz only when AudioContext can run at the exact file rate; this is a browser player limit, not a BDS container/source-rate change.
 - CI success does not establish audio transparency or bit-perfect device output.
+
+
+## Latest follow-up
+- Run 52417711940 failed only the first AudioWorklet partial-block assertion: strict decimal equality was inappropriate for Float32 output (`0.1` is represented approximately). All other 22 tests passed. The assertion is now changed to epsilon comparisons; awaiting validation in the next CI run.

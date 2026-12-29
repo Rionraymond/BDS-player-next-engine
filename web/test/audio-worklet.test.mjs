@@ -40,8 +40,10 @@ test("AudioWorklet preserves stereo order across partial block consumption", () 
   });
   processor.handleMessage({ type: "play" });
   const first = render(2);
-  assert.deepEqual(Array.from(first[0]), [0.1, 0.2]);
-  assert.deepEqual(Array.from(first[1]), [-0.1, -0.2]);
+  assert.ok(Math.abs(first[0][0] - 0.1) < 1e-6);
+  assert.ok(Math.abs(first[0][1] - 0.2) < 1e-6);
+  assert.ok(Math.abs(first[1][0] + 0.1) < 1e-6);
+  assert.ok(Math.abs(first[1][1] + 0.2) < 1e-6);
   assert.equal(processor.queuedFrames, 1);
   const second = render(2);
   assert.ok(Math.abs(second[0][0] - 0.3) < 1e-6);
