@@ -2,7 +2,7 @@ import init, { WasmBdsStreamEncoder, WasmDsdBdsBlockEncoder, WasmBdsBlockDecoder
 import { parseWavHeader, decodePcmChunk } from "./wav.js";
 import { parseDsfHeader, readDsfChannelBlockPair } from "./dsf.js";
 import { parseBdsHeader } from "./bds.js";
-import { validateBdsPayload } from "./bds-integrity.js";
+import { createCrc32State, updateCrc32, finalizeCrc32 } from "./bds-integrity.js";
 import { makePcmWavHeader, encodePcmBlock, finalizeWavFile, TpdfDither } from "./wav-output.js";
 import { finalizeBdsFile, patchBdsPrefix } from "./output.js";
 
@@ -64,22 +64,16 @@ async function initializePlayback({ file, generation }) {
   abortPlaybackState();
   await init();
   const bds = await inspectBds(file);
-  await validateBdsPayload(file, bds, {
-    onProgress: (fraction) => self.postMessage({
-      type: "playback-progress",
-      generation,
-      phase: "integrity",
-      percent: Math.round(fraction * 100),
-    }),
-    shouldCancel: () => cancelRequested,
-  });
   if (cancelRequested) {
     const error = new Error("Playback cancelled.");
     error.name = "AbortError";
     throw error;
   }
   const decoder = new WasmBdsBlockDecoder(bds.headerBytes, bds.metadataBytes);
-  playbackState = { file, bds, decoder, generation, framesEmitted: 0, clippedSamples: 0 };
+  playbackState = {
+    file, bds, decoder, generation, framesEmitted: 0, clippedSamples: 0,
+    crcState: createCrc32State(),
+  };
   self.postMessage({
     type: "playback-ready",
     generation,
@@ -93,7 +87,7 @@ async function initializePlayback({ file, generation }) {
   });
 }
 
-async function decodePlaybackChunk({ generation, jobId, offset, count }) {
+async function decodePlaybackChunk({ generation, jobId, offset, count, bytes: suppliedBytes }) {
   const state = playbackState;
   if (!state || state.generation !== generation) throw new Error("Playback decoder is not initialized.");
   if (cancelRequested) {
@@ -101,8 +95,8 @@ async function decodePlaybackChunk({ generation, jobId, offset, count }) {
     error.name = "AbortError";
     throw error;
   }
-  const bytes = message.bytes instanceof Uint8Array
-    ? message.bytes
+  const bytes = suppliedBytes instanceof Uint8Array
+    ? suppliedBytes
     : new Uint8Array(await state.file.slice(
       state.bds.payloadOffset + offset,
       state.bds.payloadOffset + offset + count,
@@ -113,6 +107,7 @@ async function decodePlaybackChunk({ generation, jobId, offset, count }) {
     throw error;
   }
   if (bytes.length !== count) throw new Error("BDS1 payload became truncated during playback.");
+  updateCrc32(state.crcState, bytes);
   const decoded = state.decoder.process_payload_chunk(bytes);
   const block = toPlaybackBlock(decoded);
   state.framesEmitted += block.frames;
@@ -126,11 +121,12 @@ async function decodePlaybackChunk({ generation, jobId, offset, count }) {
     pcm: block.pcm,
     clippedSamples: block.clippedSamples,
   }, [block.pcm.buffer]);
+  const percent = Math.min(100, Math.floor(((offset + count) / state.bds.payloadSize) * 100));
   self.postMessage({
-    type: "playback-progress",
-    generation,
-    phase: "decode",
-    percent: Math.min(99, Math.floor(((offset + count) / state.bds.payloadSize) * 100)),
+    type: "playback-progress", generation, phase: "decode", percent,
+  });
+  self.postMessage({
+    type: "playback-progress", generation, phase: "integrity", percent,
   });
 }
 
@@ -141,6 +137,21 @@ async function finishPlayback({ generation }) {
     const error = new Error("Playback cancelled.");
     error.name = "AbortError";
     throw error;
+  }
+  const actualCrc = finalizeCrc32(state.crcState);
+  if (actualCrc !== state.bds.payloadCrc32) {
+    throw new Error("BDS1 payload CRC32 mismatch. Playback stopped; the file may be corrupted.");
+  }
+  const symbolCount = BigInt(state.bds.frameCount) * BigInt(state.bds.channels) * BigInt(state.bds.osr);
+  const paddingCount = Number(BigInt(state.bds.payloadSize) * 5n - symbolCount);
+  if (paddingCount > 0) {
+    const lastByte = state.crcState.lastByte;
+    for (let digitIndex = 5 - paddingCount; digitIndex < 5; digitIndex += 1) {
+      const power = 3 ** (4 - digitIndex);
+      if (Math.floor(lastByte / power) % 3 !== 1) {
+        throw new Error("BDS1 payload has non-neutral radix-3 padding.");
+      }
+    }
   }
   const tail = state.decoder.finish();
   const block = toPlaybackBlock(tail);
@@ -166,6 +177,7 @@ async function finishPlayback({ generation }) {
     framesEmitted: state.framesEmitted,
     clippedSamples: state.clippedSamples,
     crcVerified: true,
+    crc32: actualCrc,
   });
   playbackState = null;
 }

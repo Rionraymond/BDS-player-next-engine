@@ -88,7 +88,7 @@ const player = new BdsRealtimePlayer({
     elapsedElement.textContent = formatTime(elapsed);
     durationElement.textContent = formatTime(total);
     progressFill.style.width = total > 0 ? `${(elapsed / total) * 100}%` : "0%";
-    bufferElement.textContent = `Buffer ${queuedSeconds.toFixed(1)} s · ${underruns} underruns · CRC32 verified`;
+    bufferElement.textContent = `Buffer ${queuedSeconds.toFixed(1)} s · ${underruns} underruns · CRC32 checking`;
   },
   onState: (state) => {
     playButton.disabled = currentIndex < 0 || switching || state.loading || (!state.active && !state.supported);

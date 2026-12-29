@@ -147,7 +147,7 @@ export class BdsRealtimePlayer {
         file: this.file,
         generation: this.generation,
       });
-      this.onStatus("Validating the complete BDS1 payload and CRC32 before playback…");
+      this.onStatus("Starting playback; CRC32 is being checked continuously in the background…");
     } catch (error) {
       await this.stop(`Streaming playback could not start: ${error.message}`);
     }
@@ -318,7 +318,7 @@ export class BdsRealtimePlayer {
       this.playing = true;
       this.playRequested = false;
       this.loading = false;
-      this.onStatus("Playing BDS1 · CRC32 verified · adaptive buffer active.");
+      this.onStatus("Playing BDS1 · CRC32 check running in background · adaptive buffer active.");
       this._emitState();
     }
   }
@@ -333,7 +333,7 @@ export class BdsRealtimePlayer {
       }
     } else if (message.type === "playback-ready") {
       // Keep controls locked until _maybeStart confirms the prebuffer is ready.
-      this.onStatus("CRC32 verified. Filling the adaptive playback buffer…");
+      this.onStatus("Decoder ready. Filling the adaptive playback buffer; CRC32 check runs during playback…");
       this._emitState();
       this._requestMore();
     } else if (message.type === "playback-chunk") {
