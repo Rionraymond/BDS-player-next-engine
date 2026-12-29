@@ -226,3 +226,9 @@ Branch: main
 - Corrected display-name parsing so the literal `.bds` extension is removed correctly.
 - Shuffle Previous now follows the actual shuffle order and disables when no previous shuffle item exists; repeat-all wraps to the end of the shuffled order.
 - No decoder, CRC32, audio output, or BDS1 format behavior changed.
+
+
+## DSD multi-rate test fixture correction — 2026-12-29
+- CI showed the new four-rate DSD→BDS test reached final BDS parsing and geometry assertions, then failed because it read `source.sample_rate`.
+- The actual documented DSF metadata field is `source.sample_rate_hz`; corrected the test to match the existing metadata schema. No encoder implementation or container output was changed.
+- Re-run the Rust, browser, and production build pipeline.

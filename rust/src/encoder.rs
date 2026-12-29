@@ -859,7 +859,7 @@ mod tests {
             assert_eq!(parsed.header.bit_depth, 24);
             assert_eq!(parsed.header.frame_count, 5);
             assert_eq!(parsed.header.payload_size, (5u64 * 2 * 64).div_ceil(5));
-            assert_eq!(parsed.metadata["source"]["sample_rate"], native_rate);
+            assert_eq!(parsed.metadata["source"]["sample_rate_hz"], native_rate);
         }
     }
 
