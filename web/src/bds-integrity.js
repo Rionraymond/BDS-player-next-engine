@@ -43,13 +43,15 @@ function checkNeutralPadding(lastByte, paddingCount) {
 
 function validateIntegrityGeometry(file, bds) {
   if (!file || typeof file.slice !== "function"
+      || !Number.isSafeInteger(file.size) || file.size < 0
       || !bds || !Number.isSafeInteger(bds.payloadOffset) || bds.payloadOffset < 0
       || !Number.isSafeInteger(bds.payloadSize) || bds.payloadSize < 1
       || !Number.isSafeInteger(bds.frameCount) || bds.frameCount < 1
       || bds.channels !== 2 || ![32, 64].includes(bds.osr)
       || !Number.isInteger(bds.payloadCrc32) || bds.payloadCrc32 < 0
       || bds.payloadCrc32 > 0xffffffff
-      || !Number.isSafeInteger(bds.payloadOffset + bds.payloadSize)) {
+      || !Number.isSafeInteger(bds.payloadOffset + bds.payloadSize)
+      || bds.payloadOffset + bds.payloadSize > file.size) {
     throw new Error("Invalid BDS1 integrity validation geometry.");
   }
   const symbolCount = BigInt(bds.frameCount) * BigInt(bds.channels) * BigInt(bds.osr);

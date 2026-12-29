@@ -134,3 +134,11 @@ Branch: main
 - CI run 52424151645 failed 35/36 tests; the new streaming geometry tests passed, while the CRC-mismatch regression test failed before reaching CRC verification.
 - Root cause: JavaScript bitwise XOR returns a signed 32-bit integer. Flipping the low CRC bit could produce a negative number, correctly rejected by the new CRC field range validation. The test fixture, not runtime validation, was wrong.
 - Corrected the fixture to normalize the flipped CRC with unsigned conversion (>>> 0). No production code or BDS behavior changed. Re-running CI is required before accepting this correction.
+
+
+## Streaming validator file-boundary hardening
+- CI run 52424637577 passed after correcting the CRC mismatch test fixture to use an unsigned 32-bit value.
+- Continued review of the standalone validator found it checked safe offsets but did not independently confirm the requested payload range fit inside the supplied file object.
+- Added file-size and payload-end boundary validation, plus regression coverage for a payload range extending beyond the file and for invalid radix-3 bytes encountered during streaming.
+- This prevents invalid file ranges from reaching the read loop. The parser already checks exact BDS1 container size; this adds defensive validation at the exported streaming-validator boundary.
+- CI validation for this follow-up is pending.
