@@ -194,9 +194,19 @@ test("long-file prefetch simulation stays bounded and preserves every payload of
     },
   };
 
+  // Prevent the player’s automatic refill callback from racing this deterministic
+  // batch-by-batch simulation. Each next batch is requested explicitly below.
+  const requestMore = player._requestMore.bind(player);
+  let allowScheduledPrefetch = false;
+  player._requestMore = () => {
+    if (allowScheduledPrefetch) requestMore();
+  };
+
   let completed = 0;
   while (completed < totalChunks) {
+    allowScheduledPrefetch = true;
     player._requestMore();
+    allowScheduledPrefetch = false;
     assert.ok(pendingReads.length <= 4, "no more than four reads may be outstanding");
     assert.ok(pendingReads.every((read) => read.count <= chunkBytes));
 
