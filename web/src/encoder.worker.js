@@ -2,7 +2,7 @@ import init, { WasmBdsStreamEncoder, WasmDsdBdsBlockEncoder, WasmBdsBlockDecoder
 import { parseWavHeader, decodePcmChunk } from "./wav.js";
 import { parseDsfHeader, readDsfChannelBlockPair } from "./dsf.js";
 import { parseBdsHeader } from "./bds.js";
-import { createCrc32State, updateCrc32, finalizeCrc32 } from "./bds-integrity.js";
+import { BdsPlaybackIntegrity } from "./playback-integrity.js";
 import { makePcmWavHeader, encodePcmBlock, finalizeWavFile, TpdfDither } from "./wav-output.js";
 import { finalizeBdsFile, patchBdsPrefix } from "./output.js";
 
@@ -72,8 +72,13 @@ async function initializePlayback({ file, generation }) {
   const decoder = new WasmBdsBlockDecoder(bds.headerBytes, bds.metadataBytes);
   playbackState = {
     file, bds, decoder, generation, framesEmitted: 0, clippedSamples: 0,
-    crcState: createCrc32State(),
-    nextPayloadOffset: 0,
+    integrity: new BdsPlaybackIntegrity({
+      payloadSize: bds.payloadSize,
+      expectedCrc32: bds.payloadCrc32,
+      frameCount: bds.frameCount,
+      channels: bds.channels,
+      osr: bds.osr,
+    }),
   };
   self.postMessage({
     type: "playback-ready",
@@ -107,13 +112,8 @@ async function decodePlaybackChunk({ generation, jobId, offset, count, bytes: su
     error.name = "AbortError";
     throw error;
   }
-  if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(count) || count < 1
-      || offset !== state.nextPayloadOffset || offset + count > state.bds.payloadSize) {
-    throw new Error("BDS1 playback payload blocks are missing, duplicated, or out of order.");
-  }
   if (bytes.length !== count) throw new Error("BDS1 payload became truncated during playback.");
-  updateCrc32(state.crcState, bytes);
-  state.nextPayloadOffset += count;
+  state.integrity.update(offset, bytes);
   const decoded = state.decoder.process_payload_chunk(bytes);
   const block = toPlaybackBlock(decoded);
   state.framesEmitted += block.frames;
@@ -144,25 +144,7 @@ async function finishPlayback({ generation }) {
     error.name = "AbortError";
     throw error;
   }
-  if (state.nextPayloadOffset !== state.bds.payloadSize
-      || state.crcState.bytesProcessed !== state.bds.payloadSize) {
-    throw new Error("BDS1 payload CRC32 cannot be finalized because the complete payload was not processed.");
-  }
-  const actualCrc = finalizeCrc32(state.crcState);
-  if (actualCrc !== state.bds.payloadCrc32) {
-    throw new Error("BDS1 payload CRC32 mismatch. Playback stopped; the file may be corrupted.");
-  }
-  const symbolCount = BigInt(state.bds.frameCount) * BigInt(state.bds.channels) * BigInt(state.bds.osr);
-  const paddingCount = Number(BigInt(state.bds.payloadSize) * 5n - symbolCount);
-  if (paddingCount > 0) {
-    const lastByte = state.crcState.lastByte;
-    for (let digitIndex = 5 - paddingCount; digitIndex < 5; digitIndex += 1) {
-      const power = 3 ** (4 - digitIndex);
-      if (Math.floor(lastByte / power) % 3 !== 1) {
-        throw new Error("BDS1 payload has non-neutral radix-3 padding.");
-      }
-    }
-  }
+  const actualCrc = state.integrity.finalize();
   const tail = state.decoder.finish();
   const block = toPlaybackBlock(tail);
   state.framesEmitted += block.frames;
