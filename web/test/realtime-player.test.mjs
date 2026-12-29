@@ -207,6 +207,9 @@ test("long-file prefetch simulation stays bounded and preserves every payload of
     }
     await new Promise((resolve) => setImmediate(resolve));
     const jobs = [...player.jobs.entries()];
+    // Hold the scheduler while the simulated worker replies for this batch,
+    // matching the real worker's one-batch-at-a-time transfer contract.
+    player.readBatchPending = true;
     for (const [jobId, frames] of jobs) {
       player._handleWorkerMessage({
         type: "playback-chunk",
@@ -217,6 +220,7 @@ test("long-file prefetch simulation stays bounded and preserves every payload of
       });
       completed += 1;
     }
+    player.readBatchPending = false;
     // Simulate the audio renderer consuming the queued frames between batches.
     player.queuedFrames = 0;
   }

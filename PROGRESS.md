@@ -55,3 +55,9 @@ Branch: main
 - Added regression coverage for a rejected read in a batch. The player must stop cleanly and must not dispatch partial batch data to the sequential decoder.
 - These tests cover cancellation/error lifecycle behavior in the browser-side scheduler; they do not replace real browser/device stress testing.
 - CI validation for these additional tests is pending.
+
+
+## Long-file test harness follow-up
+- CI run 52419098512 showed the first accounting correction was insufficient: the synthetic test allowed its mocked worker replies to trigger a new prefetch batch while it was still iterating the current batch's job snapshot. This introduced a race in the simulation and omitted the final four transferred offsets from the assertion.
+- The test now holds the scheduler during the simulated worker-reply phase and explicitly advances to the next batch only after the current batch has been fully acknowledged. This is a test-harness synchronization correction, not a runtime scheduler change.
+- CI run 52419357557 validates the cancellation/failure-path additions; validation remains pending.
