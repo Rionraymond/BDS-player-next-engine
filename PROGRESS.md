@@ -144,3 +144,9 @@ Branch: main
 - CI validation for this follow-up is pending.
 
 - Follow-up review caught one test fixture not updated with the newly required File.size property (the shared makeFixture helper). Added the missing size before relying on the queued CI result; this is a test-fixture correction only.
+
+
+## Streaming validator CI follow-up — 2026-12-29
+- CI run 52425092172 for commit 7933091 failed: 35/37 Node tests passed. The tracked-file test double omitted the newly required `size` property. The malformed-byte test also computed its expected CRC through the strict radix-3 validator, so it failed before reaching the streaming code under test.
+- Fixed the tracked-file double to preserve the underlying file size. The malformed-byte fixture now computes a valid CRC before injecting the invalid byte, ensuring the streaming validator itself rejects it.
+- Test-fixture corrections only; production runtime behavior is unchanged. Fresh CI validation is required.
