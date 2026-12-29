@@ -158,3 +158,11 @@ Branch: main
 - Updated the Rust DSP profile guard so BDS4 can process rates below 192 kHz; low-rate FIR design already uses a Nyquist-relative cutoff/transition policy.
 - Updated browser BDS1 header validation and automatic WAV profile selection to use BDS4 below 192 kHz and BDS8 at 192 kHz or above. Explicit BDS4 selection is rejected at or above 192 kHz.
 - Added Rust and browser regression coverage for the 176.4 kHz BDS4 boundary and mandatory BDS8 at 192 kHz. CI validation is pending; no claim of passing tests or audio quality is made yet.
+
+
+## DSD direct-to-ternary investigation — 2026-12-29
+- Confirmed the current browser DSF route is not a direct PDM-to-ternary encoder: `DsdBdsBlockEncoder` unpacks DSF bits to bipolar samples, runs `StereoDsdToPcm` plus delay alignment, and then feeds the PCM samples into the existing BDS modulator. The name “DSD block encoder” describes its input API, not a PCM-free signal path.
+- Confirmed the proposed polarity convention is internally consistent when defined explicitly as DSD bit 0 → -1 and bit 1 → +1. A balanced alternating sequence such as 0101 has zero arithmetic mean over that window, but is not a constant zero-voltage waveform; its temporal pattern and spectral content remain meaningful.
+- Added a design note separating a simple block-average experiment from a viable direct PDM-to-ternary modulator. A fixed-window average must not be treated as a production mapping because it discards bit ordering/temporal information and may alter the DSD noise-shaping spectrum.
+- No production encoder behavior or BDS1 wire format was changed in this investigation step. The next step is to build a separately named research prototype and compare it against the current DSD→PCM→BDS baseline using deterministic patterns, tones, silence, and spectral/noise measurements before considering integration.
+- CI run 52524208504 passed for HEAD `dacc7c1` (Node tests, Rust/WASM build, and Vite production build).

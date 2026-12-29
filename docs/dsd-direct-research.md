@@ -1,0 +1,58 @@
+# Direct DSD-to-BDS research note
+
+Status: research design only; not a production encoding specification.
+
+## 1. Bipolar interpretation
+
+For the polarity convention used in this project:
+
+- DSD bit 0 maps to bipolar sample -1.
+- DSD bit 1 maps to bipolar sample +1.
+
+This is a useful mathematical interpretation of a 1-bit stream. It does not mean that each individual bit is a literal, directly measurable analog voltage at the decoder output; the reconstructed analog signal depends on the complete pulse sequence and its filtering.
+
+## 2. What an alternating sequence means
+
+For a finite window of N bits, define the arithmetic mean:
+
+`m = (number_of_ones - number_of_zeros) / N`
+
+An even-length alternating sequence such as 01010101 has mean zero. However, it is not equivalent to a constant zero signal: the alternating pattern has a non-zero high-frequency component and its temporal structure is significant.
+
+Likewise, two windows with the same count of zeros and ones can have different spectral content because their bit ordering differs.
+
+## 3. Why fixed-window replacement is unsafe
+
+A naïve mapping that replaces every group of DSD bits with one BDS trit based only on its average (negative, neutral, or positive) loses within-window ordering. It also changes the symbol rate and may alter the source's noise-shaping spectrum. Therefore, the example mapping
+
+- all/mostly zeros → -1,
+- all/mostly ones → +1,
+- balanced alternating bits → 0,
+
+is a useful intuition or baseline experiment, but it is not yet a validated DSD-to-BDS encoder.
+
+BDS already has a stateful ternary error-feedback modulator. A proper direct path needs a defined signal-transfer function, noise-transfer behavior, state/stability bounds, and a rate relationship between DSD input bits and BDS output symbols. Merely translating each bit or averaging arbitrary windows does not establish those properties.
+
+## 4. Existing implementation finding
+
+The current browser DSF route calls `WasmDsdBdsBlockEncoder`. Despite the API name, the Rust implementation currently:
+1. unpacks DSF bits LSB-first into bipolar -1/+1 samples;
+2. runs `StereoDsdToPcm` (FIR filtering and rational rate conversion);
+3. aligns the resulting PCM stream for delay;
+4. sends the PCM frames to the existing BDS encoder/modulator.
+
+So the current route is DSD-input streaming with an internal PCM conversion stage, not a PCM-free direct PDM-to-ternary path.
+
+## 5. Proposed validation sequence
+
+1. Keep the existing DSD→PCM→BDS implementation as the reference baseline.
+2. Build a separate research-only direct PDM-to-ternary prototype; do not replace the current route yet.
+3. Verify deterministic input patterns: constant zeros, constant ones, alternating 01/10, periodic runs, and seeded pseudo-random streams.
+4. Test representative audio: silence, low/high-level tones, sweeps, and multitone signals.
+5. Measure output symbol rate, DC bias, overload/state bounds, passband response, stopband/noise spectrum, in-band noise, and CPU/memory cost.
+6. Compare the decoded BDS output with the reference path and original source using documented alignment and identical measurement settings.
+7. Only promote the direct path if it preserves required audio-band behavior and is demonstrably stable. Record any trade-offs and keep a fallback if it is materially useful.
+
+## 6. Important format constraint
+
+Do not silently change BDS1 v1, its 44-byte header, Radix-3 payload, or `.bds` extension to accommodate this experiment. If the experiment needs different internal symbol geometry, first prove it can be represented by the existing BDS1 sample-rate/OSR/frame-count contract. Otherwise, stop and document the incompatibility rather than introducing an undocumented variant.
