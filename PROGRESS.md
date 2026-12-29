@@ -220,3 +220,9 @@ Branch: main
 - Corrected the shuffle-boundary unit test to assert the real contract (current track first, all queue indexes included exactly once) instead of assuming a particular Fisher–Yates permutation.
 - Added DSD→BDS stream tests for DSD64/128/256/512 input rate mappings. Each fixture checks the expected PCM sample-rate metadata, BDS8/OSR64 selection, finite 65-bit frame count, and exact payload geometry.
 - These tests validate the existing DSD block-stream implementation; they do not claim a PCM-free fused modulator or full-band audio fidelity.
+
+
+## Player queue behavior correction — 2026-12-29
+- Corrected display-name parsing so the literal `.bds` extension is removed correctly.
+- Shuffle Previous now follows the actual shuffle order and disables when no previous shuffle item exists; repeat-all wraps to the end of the shuffled order.
+- No decoder, CRC32, audio output, or BDS1 format behavior changed.

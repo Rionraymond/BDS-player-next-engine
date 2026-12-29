@@ -52,7 +52,7 @@ function formatTime(seconds) {
 }
 
 function displayName(file) {
-  return file.name.replace(/\\.bds$/i, "");
+  return file.name.toLowerCase().endsWith(".bds") ? file.name.slice(0, -4) : file.name;
 }
 
 function metadataFor(info, file) {
@@ -170,9 +170,16 @@ function nextIndex(reason = "manual") {
 
 function previousIndex() {
   if (tracks.length === 0 || currentIndex < 0) return -1;
-  if (shuffleEnabled && shuffleCursor > 0) {
-    shuffleCursor -= 1;
-    return shuffleOrder[shuffleCursor];
+  if (shuffleEnabled) {
+    if (shuffleCursor > 0) {
+      shuffleCursor -= 1;
+      return shuffleOrder[shuffleCursor];
+    }
+    if (repeatMode === "all" && shuffleOrder.length > 1) {
+      shuffleCursor = shuffleOrder.length - 1;
+      return shuffleOrder[shuffleCursor];
+    }
+    return -1;
   }
   return previousSequentialIndex(currentIndex, tracks.length, repeatMode);
 }
@@ -188,7 +195,7 @@ function canGoNext() {
 
 function canGoPrevious() {
   if (currentIndex < 0 || switching) return false;
-  if (shuffleEnabled && shuffleCursor > 0) return true;
+  if (shuffleEnabled) return shuffleCursor > 0 || repeatMode === "all";
   return currentIndex > 0 || repeatMode === "all";
 }
 
