@@ -97,7 +97,7 @@ test("streaming payload validation rejects invalid chunk sizes and geometry", as
 
 test("streaming payload validation rejects CRC mismatch and non-neutral padding", async () => {
   const { file, bds } = makeFixture();
-  await assert.rejects(validateBdsPayload(file, { ...bds, payloadCrc32: bds.payloadCrc32 ^ 1 }), /CRC32 mismatch/);
+  await assert.rejects(validateBdsPayload(file, { ...bds, payloadCrc32: (bds.payloadCrc32 ^ 1) >>> 0 }), /CRC32 mismatch/);
   const badPadding = makeFixture(242);
   await assert.rejects(validateBdsPayload(badPadding.file, badPadding.bds), /non-neutral radix-3 padding/);
 });

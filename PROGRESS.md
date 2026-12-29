@@ -128,3 +128,9 @@ Branch: main
 - Added upfront validation for file slicing support, safe payload offsets and sizes, frame count, stereo channel count, supported OSR, CRC32 range, and radix-3 payload geometry.
 - Added regression tests for invalid geometry, CRC mismatch, and non-neutral radix-3 padding. This does not change the BDS1 format or playback-time CRC timing contract.
 - CI validation for this runtime hardening is pending.
+
+
+## CI failure diagnosis: CRC mismatch test fixture
+- CI run 52424151645 failed 35/36 tests; the new streaming geometry tests passed, while the CRC-mismatch regression test failed before reaching CRC verification.
+- Root cause: JavaScript bitwise XOR returns a signed 32-bit integer. Flipping the low CRC bit could produce a negative number, correctly rejected by the new CRC field range validation. The test fixture, not runtime validation, was wrong.
+- Corrected the fixture to normalize the flipped CRC with unsigned conversion (>>> 0). No production code or BDS behavior changed. Re-running CI is required before accepting this correction.
