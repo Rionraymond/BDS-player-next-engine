@@ -312,3 +312,45 @@ test("a failed prefetch read stops playback without dispatching partial batch da
   assert.equal(posted.filter((message) => message.type === "play-decode").length, 0);
   assert.ok(statuses.some((message) => message.includes("Parallel payload read failed")));
 });
+
+
+test("a stale file-selection read cannot replace the most recently selected BDS file", async () => {
+  const player = new BdsRealtimePlayer();
+  let resolveOldHeader;
+  const makeFile = (name, sampleRate, delayedHeader = false) => {
+    const header = new Uint8Array(44);
+    header.set([66, 68, 83, 49]);
+    const view = new DataView(header.buffer);
+    view.setUint16(4, 1, true);
+    view.setUint16(6, 44, true);
+    view.setUint32(8, sampleRate, true);
+    view.setUint8(12, 16);
+    view.setUint8(13, 2);
+    view.setUint16(14, 32, true);
+    view.setBigUint64(20, 1n, true);
+    view.setBigUint64(28, 13n, true);
+    view.setUint32(40, 2, true);
+    const metadata = new TextEncoder().encode("{}");
+    return {
+      name, size: 59,
+      slice(start, end) {
+        const bytes = start === 0 ? header : metadata;
+        const result = bytes.slice(0, end - start).buffer;
+        return { arrayBuffer: () => start === 0 && delayedHeader
+          ? new Promise((resolve) => { resolveOldHeader = () => resolve(result); })
+          : Promise.resolve(result) };
+      },
+    };
+  };
+  const oldFile = makeFile("old.bds", 44_100, true);
+  const newFile = makeFile("new.bds", 48_000);
+  const oldSelection = player.setFile(oldFile);
+  await new Promise((resolve) => setImmediate(resolve));
+  const newSelection = player.setFile(newFile);
+  await newSelection;
+  resolveOldHeader();
+  await oldSelection;
+
+  assert.equal(player.file, newFile);
+  assert.equal(player.info.sampleRate, 48_000);
+});

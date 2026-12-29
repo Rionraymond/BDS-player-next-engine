@@ -67,3 +67,10 @@ Branch: main
 - CI run 52419357557 failed because the long-file test allowed the player's automatic refill callback to race its manually simulated worker acknowledgements. The test could advance its completion counter while the next batch had not yet been observed, so the final payload offsets were absent from the assertion.
 - The test now gates automatic refill during the simulation and explicitly requests each batch after the prior batch has been acknowledged. This isolates the scheduler's bounded batch behavior without changing production playback logic.
 - CI run 52419431219 (commit 5b245a1) was still running when this correction was prepared; this follow-up commit will be validated by its own CI run.
+
+
+## File-switch race hardening
+- CI run 52419771917 passed for commit fccf110; the long-file prefetch simulation and all prior test/build steps are green.
+- The next lifecycle review identified a real race in overlapping `setFile()` calls: a slower metadata read for an earlier selection could finish after a newer selection and overwrite the player's current file information.
+- Added a monotonically increasing file-selection generation and stale-result checks after each asynchronous file read and in error handling. Added a regression test that deliberately delays the earlier file's header read and verifies the later selection remains authoritative.
+- This change is isolated to file selection; playback format and decoder behavior are unchanged. CI validation for this commit is pending.

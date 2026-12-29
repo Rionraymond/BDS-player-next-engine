@@ -16,6 +16,7 @@ export class BdsRealtimePlayer {
     this.gain = null;
     this.volume = 1;
     this.file = null;
+    this.fileSelectionGeneration = 0;
     this.info = null;
     this.supported = false;
     this.active = false;
@@ -42,7 +43,9 @@ export class BdsRealtimePlayer {
   }
 
   async setFile(file) {
+    const selection = ++this.fileSelectionGeneration;
     await this.stop("", { silent: true });
+    if (selection !== this.fileSelectionGeneration) return null;
     this.file = file;
     this.info = null;
     this.supported = false;
@@ -52,6 +55,7 @@ export class BdsRealtimePlayer {
     }
     try {
       const headerBytes = new Uint8Array(await file.slice(0, 44).arrayBuffer());
+      if (selection !== this.fileSelectionGeneration || this.file !== file) return null;
       if (headerBytes.byteLength !== 44) throw new Error("BDS1 header is truncated.");
       const metadataSize = new DataView(
         headerBytes.buffer, headerBytes.byteOffset, headerBytes.byteLength,
@@ -62,6 +66,7 @@ export class BdsRealtimePlayer {
       const metadataBytes = new Uint8Array(
         await file.slice(44, 44 + metadataSize).arrayBuffer(),
       );
+      if (selection !== this.fileSelectionGeneration || this.file !== file) return null;
       if (metadataBytes.byteLength !== metadataSize) {
         throw new Error("BDS1 metadata is truncated.");
       }
@@ -75,10 +80,12 @@ export class BdsRealtimePlayer {
         ? `Ready for direct playback · ${this.info.sampleRate.toLocaleString()} Hz · BDS${this.info.osr === 32 ? 4 : 8}`
         : `Direct playback requires a browser audio queue and a sample rate from 8–192 kHz. Use Preview for this file.`);
     } catch (error) {
+      if (selection !== this.fileSelectionGeneration || this.file !== file) return null;
       this.info = null;
       this.supported = false;
       this.onStatus(`Streaming playback unavailable: ${error.message}`);
     }
+    if (selection !== this.fileSelectionGeneration || this.file !== file) return null;
     this._emitState();
     return this.info;
   }
