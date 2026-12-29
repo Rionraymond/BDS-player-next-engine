@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCrc32State, updateCrc32, finalizeCrc32, crc32Bytes } from "../src/bds-integrity.js";
+import { createCrc32State, updateCrc32, finalizeCrc32, crc32Bytes, validateBdsPayload } from "../src/bds-integrity.js";
 
 test("incremental CRC32 is identical across arbitrary chunk boundaries", () => {
   const bytes = Uint8Array.from({ length: 4097 }, (_, index) => (index * 37) % 243);
@@ -30,24 +30,34 @@ test("incremental CRC32 state records exact byte coverage", () => {
   assert.equal(state.lastByte, 242);
 });
 
-
-test("streaming payload validation reads exact chunks and reports completion", async () => {
+function makeFixture(lastByte = 241) {
   const payload = new Uint8Array(13);
-  payload[12] = 241;
-  const bds = {
-    payloadOffset: 44, payloadSize: payload.length,
-    payloadCrc32: crc32Bytes(payload), frameCount: 1, channels: 2, osr: 32,
-  };
-  const reads = [];
-  const progress = [];
-  const file = {
-    slice(start, end) {
-      reads.push([start, end]);
-      return { arrayBuffer: async () => payload.slice(start - 44, end - 44).buffer };
+  payload[12] = lastByte;
+  return {
+    payload,
+    bds: {
+      payloadOffset: 44, payloadSize: payload.length,
+      payloadCrc32: crc32Bytes(payload), frameCount: 1, channels: 2, osr: 32,
+    },
+    file: {
+      slice(start, end) {
+        return { arrayBuffer: async () => payload.slice(start - 44, end - 44).buffer };
+      },
     },
   };
-  const { validateBdsPayload } = await import("../src/bds-integrity.js");
-  const result = await validateBdsPayload(file, bds, {
+}
+
+test("streaming payload validation reads exact chunks and reports completion", async () => {
+  const { bds, file } = makeFixture();
+  const reads = [];
+  const progress = [];
+  const trackedFile = {
+    slice(start, end) {
+      reads.push([start, end]);
+      return file.slice(start, end);
+    },
+  };
+  const result = await validateBdsPayload(trackedFile, bds, {
     chunkSize: 5,
     onProgress: value => progress.push(value),
   });
@@ -57,31 +67,37 @@ test("streaming payload validation reads exact chunks and reports completion", a
 });
 
 test("streaming payload validation rejects truncated reads and supports cancellation", async () => {
-  const payload = new Uint8Array(13);
-  payload[12] = 241;
-  const bds = {
-    payloadOffset: 44, payloadSize: payload.length,
-    payloadCrc32: crc32Bytes(payload), frameCount: 1, channels: 2, osr: 32,
-  };
-  const { validateBdsPayload } = await import("../src/bds-integrity.js");
+  const { bds, payload } = makeFixture();
   const truncatedFile = {
     slice(start, end) {
       return { arrayBuffer: async () => payload.slice(0, Math.max(0, end - start - 1)).buffer };
     },
   };
-  await assert.rejects(
-    validateBdsPayload(truncatedFile, bds, { chunkSize: 8 }),
-    /payload is truncated/,
-  );
+  await assert.rejects(validateBdsPayload(truncatedFile, bds, { chunkSize: 8 }), /payload is truncated/);
   await assert.rejects(
     validateBdsPayload(truncatedFile, bds, { shouldCancel: () => true }),
     error => error.name === "AbortError",
   );
 });
 
-test("streaming payload validation rejects invalid chunk sizes", async () => {
-  const { validateBdsPayload } = await import("../src/bds-integrity.js");
-  const bds = { payloadOffset: 44, payloadSize: 13, payloadCrc32: 0, frameCount: 1, channels: 2, osr: 32 };
-  const file = { slice: () => { throw new Error("read must not start"); } };
+test("streaming payload validation rejects invalid chunk sizes and geometry", async () => {
+  const { bds, file } = makeFixture();
   await assert.rejects(validateBdsPayload(file, bds, { chunkSize: 0 }), /chunk size/);
+  for (const invalid of [
+    { ...bds, payloadOffset: -1 },
+    { ...bds, payloadOffset: Number.MAX_SAFE_INTEGER },
+    { ...bds, channels: 1 },
+    { ...bds, osr: 16 },
+    { ...bds, payloadCrc32: -1 },
+    { ...bds, payloadSize: 12 },
+  ]) {
+    await assert.rejects(validateBdsPayload(file, invalid), /Invalid BDS1 integrity validation geometry|does not match its radix-3 frame geometry/);
+  }
+});
+
+test("streaming payload validation rejects CRC mismatch and non-neutral padding", async () => {
+  const { file, bds } = makeFixture();
+  await assert.rejects(validateBdsPayload(file, { ...bds, payloadCrc32: bds.payloadCrc32 ^ 1 }), /CRC32 mismatch/);
+  const badPadding = makeFixture(242);
+  await assert.rejects(validateBdsPayload(badPadding.file, badPadding.bds), /non-neutral radix-3 padding/);
 });

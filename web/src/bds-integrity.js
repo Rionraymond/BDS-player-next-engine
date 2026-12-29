@@ -41,6 +41,25 @@ function checkNeutralPadding(lastByte, paddingCount) {
   }
 }
 
+function validateIntegrityGeometry(file, bds) {
+  if (!file || typeof file.slice !== "function"
+      || !bds || !Number.isSafeInteger(bds.payloadOffset) || bds.payloadOffset < 0
+      || !Number.isSafeInteger(bds.payloadSize) || bds.payloadSize < 1
+      || !Number.isSafeInteger(bds.frameCount) || bds.frameCount < 1
+      || bds.channels !== 2 || ![32, 64].includes(bds.osr)
+      || !Number.isInteger(bds.payloadCrc32) || bds.payloadCrc32 < 0
+      || bds.payloadCrc32 > 0xffffffff
+      || !Number.isSafeInteger(bds.payloadOffset + bds.payloadSize)) {
+    throw new Error("Invalid BDS1 integrity validation geometry.");
+  }
+  const symbolCount = BigInt(bds.frameCount) * BigInt(bds.channels) * BigInt(bds.osr);
+  const paddingCount = Number(BigInt(bds.payloadSize) * 5n - symbolCount);
+  if (paddingCount < 0 || paddingCount > 4) {
+    throw new Error("BDS1 payload size does not match its radix-3 frame geometry.");
+  }
+  return paddingCount;
+}
+
 export async function validateBdsPayload(file, bds, {
   chunkSize = 1024 * 1024,
   onProgress = () => {},
@@ -49,6 +68,7 @@ export async function validateBdsPayload(file, bds, {
   if (!Number.isSafeInteger(chunkSize) || chunkSize < 1) {
     throw new Error("BDS1 integrity chunk size must be a positive safe integer.");
   }
+  const paddingCount = validateIntegrityGeometry(file, bds);
   const crcState = createCrc32State();
   for (let offset = 0; offset < bds.payloadSize; offset += chunkSize) {
     if (shouldCancel()) {
@@ -69,8 +89,6 @@ export async function validateBdsPayload(file, bds, {
   if (actualCrc !== bds.payloadCrc32) {
     throw new Error("BDS1 payload CRC32 mismatch.");
   }
-  const symbolCount = BigInt(bds.frameCount) * BigInt(bds.channels) * BigInt(bds.osr);
-  const paddingCount = Number(BigInt(bds.payloadSize) * 5n - symbolCount);
   if (paddingCount > 0) checkNeutralPadding(crcState.lastByte, paddingCount);
   return { crc32: actualCrc, payloadBytes: bds.payloadSize };
 }

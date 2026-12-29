@@ -120,3 +120,11 @@ Branch: main
 - Added focused regression tests for the separate full-file streaming validator: exact chunk boundaries and progress reporting, truncated reads, cancellation, and invalid chunk sizes.
 - This validator is distinct from playback-time incremental CRC accumulation; these tests verify its pre-validation path without changing the playback timing contract.
 - Awaiting CI for this test-only addition before proceeding.
+
+
+## Streaming validator geometry and corruption hardening
+- CI run 52423759741 passed for commit 7a4c186: Node tests and the production build completed successfully.
+- Code review found the standalone streaming validator relied on callers to supply internally consistent BDS geometry. Unlike the playback integrity state, it did not reject impossible payload/frame geometry before reading the file.
+- Added upfront validation for file slicing support, safe payload offsets and sizes, frame count, stereo channel count, supported OSR, CRC32 range, and radix-3 payload geometry.
+- Added regression tests for invalid geometry, CRC mismatch, and non-neutral radix-3 padding. This does not change the BDS1 format or playback-time CRC timing contract.
+- CI validation for this runtime hardening is pending.
