@@ -83,3 +83,12 @@ A 256-bit deterministic fixture now repeats the balanced clustered pattern `0000
 A second test feeds a deterministic 16,389-bit stream through chunk sizes 1, 7, 13, 64, 257, and 1,024 bits. Complete-window outputs must be identical for every chunk size, and the final five incomplete bits must remain buffered. This validates chunk-boundary determinism and partial-tail retention without performing redundant full-suite runs for each chunk size.
 
 The prototype remains test-only. The next design step is not to tune the eight-bit threshold: it is to define a stateful rate-conversion/modulation model whose symbol count matches BDS1 geometry, then compare its reconstructed output against the existing DSD→PCM→BDS reference chain on matched synthetic fixtures. No production integration is justified by these tests alone.
+
+
+## 10. Direct-rate and BDS1 frame geometry
+
+For the supported DSD rate mappings, the existing converter maps DSD input to PCM at a 10/147 rate ratio, and the DSD path selects BDS8 with OSR64. The nominal DSD-bit-to-BDS-symbol ratio is therefore 640/147 per channel. At exact one-second durations, the four supported DSD rates map to the expected BDS symbol rates without fractional count error.
+
+Finite files must still follow the BDS1 header's frame geometry: `frame_count = ceil(input_bits × 10 / 147)`, then `symbol_count_per_channel = frame_count × 64`. For a deliberately short 65-bit fixture, that means 5 frames and 320 symbols per channel; a naïve single-ratio `ceil(65 × 640 / 147)` calculation produces only 283 symbols. A direct converter therefore needs a defined frame-aligned flush/tail policy, not just a rational sample-rate conversion.
+
+Tests now cover all four supported rate mappings, exact one-second symbol counts, the 65-bit finite-file counterexample, and checked-integer overflow. This establishes count geometry only. It does not specify the filter, noise-transfer function, symbol ordering, stereo phase alignment, or finite-stream delay treatment needed for an actual fused direct DSD→BDS modulator.

@@ -93,6 +93,21 @@ fn deterministic_bits(count: usize) -> Vec<u8> {
         .collect()
 }
 
+
+/// Calculate the frame-aligned BDS1 symbol geometry for the current DSD64+
+/// mapping policy. This mirrors the production encoder's 10/147 PCM frame
+/// conversion followed by OSR symbols per frame.
+fn expected_bds1_geometry(input_bits_per_channel: u64, osr: u64) -> Option<(u64, u64)> {
+    let frames = input_bits_per_channel.checked_mul(10)?.div_ceil(147);
+    let symbols = frames.checked_mul(osr)?;
+    Some((frames, symbols))
+}
+
+/// Nominal direct PDM-to-symbol count before BDS1 frame-boundary alignment.
+fn nominal_direct_symbol_count(input_bits_per_channel: u64) -> Option<u64> {
+    input_bits_per_channel.checked_mul(640)?.checked_add(146).map(|v| v / 147)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,6 +244,46 @@ mod tests {
             assert_eq!(actual, expected, "chunk size {chunk_size}");
             assert_eq!(reducer.pending_bits(), expected_tail, "chunk size {chunk_size}");
         }
+    }
+
+    #[test]
+    fn supported_dsd_rates_have_the_same_nominal_640_over_147_symbol_ratio() {
+        let mappings = [
+            (2_822_400u64, 192_000u64),
+            (5_644_800, 384_000),
+            (11_289_600, 768_000),
+            (22_579_200, 1_536_000),
+        ];
+        for (dsd_rate, pcm_rate) in mappings {
+            assert_eq!(dsd_rate * 10, pcm_rate * 147);
+            assert_eq!(dsd_rate * 640, pcm_rate * 64 * 147);
+            let (frames, symbols) = expected_bds1_geometry(dsd_rate, 64).unwrap();
+            assert_eq!(frames, pcm_rate);
+            assert_eq!(symbols, pcm_rate * 64);
+            assert_eq!(nominal_direct_symbol_count(dsd_rate), Some(symbols));
+        }
+    }
+
+    #[test]
+    fn finite_stream_symbol_count_must_follow_bds1_frame_geometry() {
+        // The existing mapping declares ceil(65 * 10 / 147) = 5 PCM frames.
+        // BDS8 therefore requires 5 * 64 = 320 symbols per channel.
+        let (frames, bds_symbols) = expected_bds1_geometry(65, 64).unwrap();
+        assert_eq!(frames, 5);
+        assert_eq!(bds_symbols, 320);
+
+        // A naïve ceil(65 * 640 / 147) direct resampler emits only 283 symbols.
+        // The research path must define frame-boundary/tail handling explicitly.
+        let naïve_symbols = nominal_direct_symbol_count(65).unwrap();
+        assert_eq!(naïve_symbols, 283);
+        assert_eq!(bds_symbols - naïve_symbols, 37);
+        assert_ne!(bds_symbols, naïve_symbols);
+    }
+
+    #[test]
+    fn direct_symbol_geometry_rejects_integer_overflow() {
+        assert_eq!(expected_bds1_geometry(u64::MAX, 64), None);
+        assert_eq!(nominal_direct_symbol_count(u64::MAX), None);
     }
 
 }

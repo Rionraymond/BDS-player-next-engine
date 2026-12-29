@@ -197,3 +197,10 @@ Branch: main
 - CI run 52528218660 failed during Rust test compilation, before any test executed. The new long-stream chunk test compared the streaming reducer's `Vec<WindowResult>` with the helper's `Vec<i8>`, producing compiler error E0277.
 - Corrected the reference fixture to retain full `WindowResult` values, matching the streaming reducer output type. This changes only research-test expectations; no encoder, decoder, DSP, or BDS1 production code changed.
 - Rerun the CI pipeline and verify Rust tests, browser tests, and production build before advancing.
+
+
+## Direct DSD research: rate and frame geometry — 2026-12-29
+- Confirmed the current DSD input mappings use a PCM frame ratio of 10/147 and the DSD encoder selects BDS8/OSR64. The nominal direct DSD-bit-to-BDS-symbol ratio is therefore 640/147 per channel.
+- Added test-only geometry helpers and tests for DSD64/128/256/512 one-second symbol rates, BDS1 frame-aligned output counts, and checked-integer overflow.
+- Added a finite-file counterexample: for 65 DSD bits, the current BDS1 mapping declares 5 PCM frames and 320 symbols/channel; naïve ceil(65×640/147) produces only 283 symbols. A direct path must explicitly preserve BDS1 frame geometry and define its final-frame/tail behavior.
+- This stage specifies output counts only; it does not implement a direct filter/modulator or prove signal fidelity. The next step is to design the stateful fused rate-conversion and ternary-quantization model, including delay, stereo ordering, and tail handling, before implementation.
