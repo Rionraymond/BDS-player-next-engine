@@ -110,6 +110,7 @@ export class BdsRealtimePlayer {
 
     this.context = context;
     this.generation += 1;
+    const generation = this.generation;
     this._resetPlaybackCounters();
     this.active = true;
     this.loading = true;
@@ -120,11 +121,14 @@ export class BdsRealtimePlayer {
 
     try {
       await resumePromise;
+      // stop() invalidates this generation while browser promises may still settle.
+      if (generation !== this.generation || !this.active || this.context !== context) return;
       this.gain = context.createGain();
       this.gain.gain.value = this.volume;
       if (typeof AudioWorkletNode !== "undefined" && context.audioWorklet) {
         try {
           await context.audioWorklet.addModule(new URL("./bds-player.worklet.js", import.meta.url));
+          if (generation !== this.generation || !this.active || this.context !== context) return;
           this.node = new AudioWorkletNode(context, "bds-realtime-buffer", {
             numberOfInputs: 0,
             numberOfOutputs: 1,
@@ -132,6 +136,7 @@ export class BdsRealtimePlayer {
             processorOptions: { totalFrames: this.info.frameCount },
           });
         } catch (workletError) {
+          if (generation !== this.generation || !this.active || this.context !== context) return;
           if (typeof context.createScriptProcessor !== "function") throw workletError;
           this.onStatus("AudioWorklet unavailable; using compatibility audio queue.");
           this.node = new ScriptProcessorFallback(context, this.info.frameCount);
@@ -140,6 +145,7 @@ export class BdsRealtimePlayer {
         this.onStatus("Using compatibility audio queue for this browser origin.");
         this.node = new ScriptProcessorFallback(context, this.info.frameCount);
       }
+      if (generation !== this.generation || !this.active || this.context !== context) return;
       this.node.connect(this.gain);
       this.gain.connect(context.destination);
       this.node.port.onmessage = (event) => this._handleWorkletMessage(event.data);
@@ -147,16 +153,20 @@ export class BdsRealtimePlayer {
       this.worker = new Worker(new URL("./encoder.worker.js", import.meta.url), { type: "module" });
       this.worker.onmessage = (event) => this._handleWorkerMessage(event.data);
       this.worker.onerror = (event) => {
-        void this.stop(`Streaming worker failed: ${event.message || "unknown error"}`);
+        if (generation === this.generation) {
+          void this.stop(`Streaming worker failed: ${event.message || "unknown error"}`);
+        }
       };
       this.worker.postMessage({
         type: "play-init",
         file: this.file,
-        generation: this.generation,
+        generation,
       });
       this.onStatus("Starting playback; CRC32 is being checked continuously in the background…");
     } catch (error) {
-      await this.stop(`Streaming playback could not start: ${error.message}`);
+      if (generation === this.generation) {
+        await this.stop(`Streaming playback could not start: ${error.message}`);
+      }
     }
   }
 

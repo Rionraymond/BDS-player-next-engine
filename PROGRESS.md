@@ -74,3 +74,10 @@ Branch: main
 - The next lifecycle review identified a real race in overlapping `setFile()` calls: a slower metadata read for an earlier selection could finish after a newer selection and overwrite the player's current file information.
 - Added a monotonically increasing file-selection generation and stale-result checks after each asynchronous file read and in error handling. Added a regression test that deliberately delays the earlier file's header read and verifies the later selection remains authoritative.
 - This change is isolated to file selection; playback format and decoder behavior are unchanged. CI validation for this commit is pending.
+
+
+## Asynchronous start/stop race hardening
+- Lifecycle review found that stopping during a pending `AudioContext.resume()` or `audioWorklet.addModule()` could allow the old `start()` continuation to create a worker after teardown.
+- Added playback-generation and context-identity checks after asynchronous startup boundaries. Stale startup failures are prevented from stopping a newer playback generation.
+- Added a deferred-resume regression test: stop is completed before the resume promise resolves, and the stale continuation must not create a worker.
+- CI validation for this change is pending.

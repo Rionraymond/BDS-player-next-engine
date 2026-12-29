@@ -354,3 +354,40 @@ test("a stale file-selection read cannot replace the most recently selected BDS 
   assert.equal(player.file, newFile);
   assert.equal(player.info.sampleRate, 48_000);
 });
+
+
+test("stop during AudioContext resume prevents a stale start from creating a worker", async () => {
+  const player = new BdsRealtimePlayer();
+  let resolveResume;
+  const workers = [];
+  const originalAudioContext = globalThis.AudioContext;
+  const originalWorker = globalThis.Worker;
+  class FakeAudioContext {
+    constructor(options) {
+      this.sampleRate = options.sampleRate;
+      this.destination = {};
+      this.currentTime = 0;
+      this.resume = () => new Promise((resolve) => { resolveResume = resolve; });
+    }
+    async close() { this.closed = true; }
+  }
+  globalThis.AudioContext = FakeAudioContext;
+  globalThis.Worker = class { constructor() { workers.push(this); } };
+  player.file = { name: "race.bds" };
+  player.info = { sampleRate: 48_000, frameCount: 48_000 };
+  player.supported = true;
+  try {
+    const starting = player.start();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(player.active, true);
+    await player.stop("", { silent: true });
+    resolveResume();
+    await starting;
+    assert.equal(player.active, false);
+    assert.equal(player.worker, null);
+    assert.equal(workers.length, 0);
+  } finally {
+    globalThis.AudioContext = originalAudioContext;
+    globalThis.Worker = originalWorker;
+  }
+});
