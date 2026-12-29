@@ -1,19 +1,26 @@
 # BDS Player Next Engine
 
-Standalone browser-based BDS1 player extracted from BDS-Next.
+A standalone browser-based player for BDS1 v1 `.bds` files. This repository separates playback from the broader BDS Studio application while retaining the Rust/WASM decoder and the original container implementation.
 
-## Included engine
-- Dedicated player UI and local queue.
-- Bounded streaming payload reads.
-- Full BDS1 payload CRC32 validation before playback.
-- Stateful decoding remains sequential for FIR/radix-3 continuity.
-- Four concurrent prefetch reads, each up to 512 KiB, committed to the decoder in file order.
-- 10-second playback buffer target and 2-second startup prebuffer.
-- AudioWorklet playback with ScriptProcessor compatibility fallback.
-- Volume is applied after decoding and does not modify the BDS payload.
+## Features
+- Local multi-file queue with previous/next and pause/resume controls.
+- Streaming BDS1 playback with full payload CRC32 verification before audio starts.
+- Stateful Rust/WASM decoding in a dedicated Worker.
+- Up to four concurrent 512 KiB payload prefetch reads, delivered to the decoder in file order.
+- Ten-second playback buffer target and two-second startup prebuffer.
+- AudioWorklet output with a ScriptProcessor compatibility fallback.
+- Volume applied after decoding; BDS payload bytes are not modified.
 
-## Development
-The web application lives in `web/`. From that directory run `npm install`, `npm test`, then `npm run dev`.
+## Build
+Requirements: Node.js 20+, Rust stable, the `wasm32-unknown-unknown` target, and `wasm-pack`.
 
-## Engineering notes
-Seeking is intentionally deferred until decoder reset/replay parity is validated. Browser sample-rate support depends on Web Audio. ScriptProcessor mode is a compatibility fallback and is less isolated from the main thread than AudioWorklet. This is a development engine, not yet a production-certified player; real-device, long-file, browser-compatibility and audio-fidelity testing remain necessary.
+```sh
+cd web
+npm install
+npm run dev
+```
+
+Open `/player.html`. For production, run `npm run build` and `npm run preview`.
+
+## Validation status
+This is an experimental development player. The browser build and tests must pass in CI before considering a release. Real-device playback, long-file stress, cross-browser compatibility, and audio-fidelity qualification remain necessary. It is not advertised as bit-perfect device output.

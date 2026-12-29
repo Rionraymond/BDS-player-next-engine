@@ -1,0 +1,14 @@
+{
+  "name": "bds-player-next-engine",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build:wasm": "cd .. && wasm-pack build rust --target web --out-dir ../web/pkg --out-name bds_core",
+    "build": "npm run build:wasm && vite build",
+    "test": "node --test test/*.test.mjs",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "devDependencies": { "vite": "^6.0.0" }
+}

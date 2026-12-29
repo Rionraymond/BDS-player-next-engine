@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101114" />
+    <title>BDS-Next Studio</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <p class="eyebrow">BDS-NEXT · EXPERIMENTAL</p>
+        <h1>BDS-Next Studio</h1>
+        <p class="intro">Encode WAV/DSF to BDS1 v1, decode existing files, or open the <a href="./player.html">BDS realtime player</a>.</p>
+      </header>
+
+      <section class="panel">
+        <label for="file">Input audio</label>
+        <input id="file" type="file" accept=".wav,audio/wav,.dsf,audio/x-dsf,.bds,application/octet-stream" />
+        <p class="hint">Supported: stereo PCM WAV (16/24-bit), stereo DSF (DSD64/128/256/512), and BDS1 v1 .bds. DSF is converted to PCM with the rational 10/147 path, then encoded as BDS8. BDS1 can be decoded to integer PCM WAV at its stored bit depth with deterministic TPDF dither; the decoder is experimental. FLAC is not supported. Chrome/Edge can save directly to a chosen file; other modern browsers can use temporary OPFS storage. A 256 MiB memory fallback is used only when neither file API is available.</p>
+
+        <label for="profile">Encoder profile</label>
+        <select id="profile">
+          <option value="auto">Automatic (BDS4 when allowed, otherwise BDS8)</option>
+          <option value="BDS4">BDS4 · OSR32</option>
+          <option value="BDS8">BDS8 · OSR64</option>
+        </select>
+
+        <div class="actions">
+          <button id="encode" disabled>Encode .bds</button>
+          <button id="preview" class="secondary" hidden disabled>Decode preview</button>
+          <button id="realtime-play" class="secondary" hidden disabled>Direct play .bds</button>
+          <button id="realtime-stop" class="secondary" hidden disabled>Stop playback</button>
+          <button id="cancel" class="secondary" disabled>Cancel</button>
+        </div>
+
+        <div class="progress-wrap" aria-live="polite">
+          <div class="progress-track"><div id="progress-bar"></div></div>
+          <p id="status">Select WAV, stereo DSF, or BDS1 audio to begin.</p>
+          <p id="details" class="hint"></p>
+        </div>
+        <a id="download" hidden>Download output</a>
+        <audio id="audio-preview" controls preload="metadata" hidden aria-label="Decoded BDS audio preview"></audio>
+        <p class="hint">Direct playback validates the complete BDS1 payload and CRC32 before starting, then decodes bounded chunks into AudioWorklet. It is available only when the browser can open an AudioContext at the file's exact 8–192 kHz rate. Otherwise, use Decode preview to create a WAV first.</p>
+      </section>
+
+      <section class="notice">
+        <strong>Experimental quality notice</strong>
+        <p>The encoder and decoder are experimental research implementations, not bit-perfect or transparent playback tools. New BDS1 files carry per-channel interpolation pre-roll and post-roll in JSON metadata; deterministic BDS4/BDS8 tests now cover finite-file boundary reconstruction, but broad audio-quality qualification remains open. Integer WAV output uses deterministic TPDF dither seeded from the BDS payload CRC and sample format. The UI reports per-channel encoder overload counts, but a zero count is not a fidelity certification. When the browser supports the File System Access API, output is streamed to the chosen file; otherwise, supported browsers use temporary OPFS storage. Only browsers without either API use the 256 MiB in-memory fallback.</p>
+      </section>
+      <footer>BDS1 v1 · 44-byte header · JSON metadata · contiguous radix-3 payload · CRC32</footer>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#090a0d" />
+    <title>BDS Player</title>
+  </head>
+  <body>
+    <main class="player-shell">
+      <header class="topbar">
+        <a class="brand" href="./index.html"><span class="brand-mark">B</span><span>BDS <b>PLAYER</b></span></a>
+        <label class="add-button" for="tracks">＋ Add tracks</label>
+        <input id="tracks" type="file" accept=".bds,application/octet-stream" multiple hidden />
+      </header>
+
+      <section class="now-playing">
+        <div class="artwork" aria-hidden="true"><div class="disc"><span>BDS</span></div></div>
+        <div class="track-info">
+          <p class="eyebrow">NOW PLAYING</p>
+          <h1 id="track-title">Choose a BDS track</h1>
+          <p id="track-artist" class="artist">Your audio, decoded in real time.</p>
+          <div class="chips">
+            <span id="codec-chip">BDS1</span><span id="rate-chip">— kHz</span><span id="depth-chip">— bit</span><span id="duration-chip">00:00</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="transport" aria-label="Playback controls">
+        <div class="timeline">
+          <span id="elapsed">00:00</span>
+          <div class="progress"><div id="progress-fill"></div></div>
+          <span id="duration">00:00</span>
+        </div>
+        <div class="controls">
+          <button id="previous" class="control secondary" aria-label="Previous track" title="Previous track">|◀</button>
+          <button id="play" class="control primary" aria-label="Play" title="Play">▶</button>
+          <button id="next" class="control secondary" aria-label="Next track" title="Next track">▶|</button>
+          <div class="volume"><span aria-hidden="true">VOL</span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.85" aria-label="Volume" /></div>
+        </div>
+        <p id="status" class="status" aria-live="polite">Add one or more .bds files to build your queue.</p>
+        <p id="buffer-status" class="buffer-status">Realtime decoder · stereo PCM ring buffer · AudioWorklet output</p>
+      </section>
+
+      <section class="queue-panel">
+        <div class="queue-heading"><div><p class="eyebrow">YOUR LIBRARY</p><h2>Play queue</h2></div><span id="track-count">0 TRACKS</span></div>
+        <div id="queue" class="queue"><div class="empty">Your BDS tracks will appear here.</div></div>
+      </section>
+
+      <footer>Local playback · CRC32 checked before audio starts · BDS1 v1</footer>
+    </main>
+    <script type="module" src="/src/player.js"></script>
+  </body>
+</html>
