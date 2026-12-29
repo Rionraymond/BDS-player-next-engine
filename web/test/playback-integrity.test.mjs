@@ -36,7 +36,6 @@ test("playback integrity rejects gaps, duplicates, and out-of-order offsets", ()
 
 test("playback integrity refuses incomplete payload and truncated block coverage", () => {
   const { payload, integrity } = fixture();
-  assert.throws(() => integrity.update(0, payload.subarray(0, 12)), /out of order/);
   integrity.update(0, payload.subarray(0, 12));
   assert.throws(() => integrity.finalize(), /complete payload was not processed/);
 });

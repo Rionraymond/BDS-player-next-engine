@@ -17,7 +17,7 @@ Branch: main
 3. Reviewed playback architecture: ordered sequential decode, four bounded parallel reads, two-second prebuffer, ten-second target queue.
 4. Added AudioWorklet tests for stereo/partial blocks, pause/resume, underruns/end, and malformed blocks. Commit `5391d5f9d1eb6fbf1850466f6127d894acc80a7b`.
 5. Expanded ScriptProcessor fallback tests for partial blocks, underruns, end notification idempotence, and malformed blocks. Commit `8d51981ed6c2c364f69c7b690ef6964015b24d6a`.
-6. Extracted playback payload coverage/CRC/padding checks into `BdsPlaybackIntegrity`, used by the worker, and added unit tests for exact ordered coverage, gaps/duplicates/out-of-order chunks, incomplete payload, CRC mismatch, invalid radix-3 bytes, and non-neutral padding. Commit: pending.
+6. Extracted playback payload coverage/CRC/padding checks into `BdsPlaybackIntegrity`, used by the worker, and added unit tests for exact ordered coverage, gaps/duplicates/out-of-order chunks, incomplete payload, CRC mismatch, invalid radix-3 bytes, and non-neutral padding. Corrected the incomplete-payload test to validate failure at finalization rather than at an otherwise valid partial update. Commit: pending.
 
 ## Validation status
 - CI passed before the latest test additions (run 52416942865).
