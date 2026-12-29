@@ -11,25 +11,27 @@ Branch: main
 - Keep the stateful decoder sequential; parallelize bounded file reads only.
 - Update this log after every completed engineering step.
 
-## Completed steps
-1. Restored worker codec modules `wav.js`, `dsf.js`, `wav-output.js`, and `output.js`. Commit: `c358b3bdf018583ab09bda7b8e8d3d13e95712ea`.
+## Completed engineering steps
+1. Restored worker codec modules `wav.js`, `dsf.js`, `wav-output.js`, and `output.js`. Commit `c358b3b`.
 2. CI run 52416942865 passed: Node tests, Rust-to-WASM compilation, and Vite production build.
 3. Reviewed playback architecture: ordered sequential decode, four bounded parallel reads, two-second prebuffer, ten-second target queue.
-4. Added AudioWorklet tests for stereo/partial blocks, pause/resume, underruns/end, and malformed blocks. Commit: `5391d5f9d1eb6fbf1850466f6127d894acc80a7b`.
-5. Expanded ScriptProcessor fallback tests for partial blocks, underruns, end notification idempotence, and malformed blocks. Commit: `8d51981ed6c2c364f69c7b690ef6964015b24d6a`.
-6. Extracted playback payload coverage/CRC/padding checks into `BdsPlaybackIntegrity`, used by the worker, and added unit tests for exact ordered coverage, gaps/duplicates/out-of-order chunks, incomplete payload, CRC mismatch, invalid radix-3 bytes, and non-neutral padding. Commit: `e8dbe3da982677672e07b93e9cd86409c6481db6`.
-7. Added lifecycle tests confirming stale-generation worker messages are ignored and stop tears down worker/audio resources and resets counters. Commit: `58cd9282311d53331deedb11dad31b8cd7c1f011`.
-8. Added a prefetch backpressure regression test to ensure queued plus in-flight frames do not trigger additional reads after the ten-second target is reached. Commit: `67845da44421babc3f5e6dd4917504216443dab8`.
+4. Added AudioWorklet tests for stereo/partial blocks, pause/resume, underruns/end, and malformed blocks. Commit `5391d5f`.
+5. Expanded ScriptProcessor fallback tests for partial blocks, underruns, end notification idempotence, and malformed blocks. Commit `8d51981`.
+6. Extracted playback payload coverage/CRC/padding checks into `BdsPlaybackIntegrity`, used by the worker, and added integrity unit tests. Commit `e8dbe3d`.
+7. Added lifecycle tests for stale worker messages and resource cleanup on stop. Commit `58cd928`.
+8. Added prefetch backpressure regression test for the ten-second buffer target. Commit `67845da`.
+9. Investigated CI failure in run 52417459598: AudioWorklet test VM lacked the matching Float32Array constructor, causing valid PCM blocks to be rejected; fallback test compared Float32 values with strict decimal equality. Corrected the test harness and changed fallback assertions to use a float tolerance. Commit: pending.
 
 ## Validation status
-- CI production build: PASS at commit `c358b3b` (run 52416942865).
-- CI for the newer test commits: IN PROGRESS at last check; latest test-bearing run is 52417490225 for commit `67845da`.
+- Earlier production build passed at commit `c358b3b` (run 52416942865).
+- Latest test suite run 52417459598 failed on the test-harness issues documented above; source playback code was not implicated by those specific failures.
+- New corrected tests: pending CI.
 - Real browser/device playback, long-duration stress, and cross-browser behavior: NOT YET VERIFIED.
 
 ## Next steps
-9. Add bounded-memory and long-file simulations beyond the existing prefetch backpressure test.
-10. Re-run and resolve CI after each meaningful change; update this log after each completed step.
-11. Perform real-browser/device validation before calling the player release-ready.
+10. Re-run CI and fix any remaining test or build failures.
+11. Add bounded-memory/long-file simulations beyond the prefetch backpressure test.
+12. Perform real-browser/device validation before calling the player release-ready.
 
 ## Caveats
 - Corrupt late-file data may already have been heard before final CRC verification.

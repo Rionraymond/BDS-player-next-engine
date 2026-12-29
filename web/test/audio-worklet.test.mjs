@@ -20,6 +20,7 @@ function makeProcessor(totalFrames = 8, rate = 48_000) {
     AudioWorkletProcessor: FakeAudioWorkletProcessor,
     registerProcessor(_name, processor) { Processor = processor; },
     sampleRate: rate,
+    Float32Array,
   };
   vm.runInNewContext(source, context, { filename: "bds-player.worklet.js" });
   const processor = new Processor({ processorOptions: { totalFrames } });

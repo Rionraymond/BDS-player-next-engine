@@ -81,8 +81,10 @@ test("fallback preserves a partially consumed stereo block across render callbac
   });
   player.port.postMessage({ type: "play" });
   const first = render(context.node, 2);
-  assert.deepEqual(Array.from(first[0]), [0.1, 0.2]);
-  assert.deepEqual(Array.from(first[1]), [-0.1, -0.2]);
+  assert.ok(Math.abs(first[0][0] - 0.1) < 1e-6);
+  assert.ok(Math.abs(first[0][1] - 0.2) < 1e-6);
+  assert.ok(Math.abs(first[1][0] + 0.1) < 1e-6);
+  assert.ok(Math.abs(first[1][1] + 0.2) < 1e-6);
   assert.equal(player.queuedFrames, 1);
   const second = render(context.node, 2);
   assert.ok(Math.abs(second[0][0] - 0.3) < 1e-6);
