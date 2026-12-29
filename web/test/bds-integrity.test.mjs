@@ -17,3 +17,15 @@ test("incremental CRC32 rejects invalid radix-3 payload bytes", () => {
   const state = createCrc32State();
   assert.throws(() => updateCrc32(state, Uint8Array.of(243)), /invalid radix-3 byte/);
 });
+
+test("CRC32 matches the standard IEEE 802.3 check vector", () => {
+  assert.equal(crc32Bytes(new TextEncoder().encode("123456789")), 0xcbf43926);
+});
+
+test("incremental CRC32 state records exact byte coverage", () => {
+  const state = createCrc32State();
+  updateCrc32(state, Uint8Array.of(0, 1, 2));
+  updateCrc32(state, Uint8Array.of(240, 241, 242));
+  assert.equal(state.bytesProcessed, 6);
+  assert.equal(state.lastByte, 242);
+});

@@ -73,6 +73,7 @@ async function initializePlayback({ file, generation }) {
   playbackState = {
     file, bds, decoder, generation, framesEmitted: 0, clippedSamples: 0,
     crcState: createCrc32State(),
+    nextPayloadOffset: 0,
   };
   self.postMessage({
     type: "playback-ready",
@@ -106,8 +107,13 @@ async function decodePlaybackChunk({ generation, jobId, offset, count, bytes: su
     error.name = "AbortError";
     throw error;
   }
+  if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(count) || count < 1
+      || offset !== state.nextPayloadOffset || offset + count > state.bds.payloadSize) {
+    throw new Error("BDS1 playback payload blocks are missing, duplicated, or out of order.");
+  }
   if (bytes.length !== count) throw new Error("BDS1 payload became truncated during playback.");
   updateCrc32(state.crcState, bytes);
+  state.nextPayloadOffset += count;
   const decoded = state.decoder.process_payload_chunk(bytes);
   const block = toPlaybackBlock(decoded);
   state.framesEmitted += block.frames;
@@ -137,6 +143,10 @@ async function finishPlayback({ generation }) {
     const error = new Error("Playback cancelled.");
     error.name = "AbortError";
     throw error;
+  }
+  if (state.nextPayloadOffset !== state.bds.payloadSize
+      || state.crcState.bytesProcessed !== state.bds.payloadSize) {
+    throw new Error("BDS1 payload CRC32 cannot be finalized because the complete payload was not processed.");
   }
   const actualCrc = finalizeCrc32(state.crcState);
   if (actualCrc !== state.bds.payloadCrc32) {
