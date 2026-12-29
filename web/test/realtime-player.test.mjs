@@ -416,20 +416,76 @@ test("stop during pause-resume prevents a stale resume command", async () => {
   assert.deepEqual(posted, [{ type: "stop" }]);
 });
 
-test("stale output-node messages cannot mutate a newer playback session", () => {
+test("actual stale output-node handler cannot end a newer playback session", async () => {
   const player = new BdsRealtimePlayer();
-  const oldGeneration = player.generation;
-  const oldNode = { port: { onmessage: null } };
-  player.active = true;
-  player.node = oldNode;
-  const oldHandler = (event) => {
-    if (oldGeneration === player.generation && player.node === oldNode) {
-      player._handleWorkletMessage(event.data);
+  let endedCalls = 0;
+  const workers = [];
+  const contexts = [];
+  const originalAudioContext = globalThis.AudioContext;
+  const originalAudioWorkletNode = globalThis.AudioWorkletNode;
+  const originalWorker = globalThis.Worker;
+
+  class FakeAudioContext {
+    constructor(options) {
+      this.sampleRate = options.sampleRate;
+      this.destination = {};
+      this.currentTime = 0;
+      this.audioWorklet = { addModule: async () => {} };
+      this.closed = false;
+      contexts.push(this);
     }
-  };
-  player.generation += 1;
-  player.node = { port: { onmessage: null } };
-  oldHandler({ data: { type: "ended" } });
-  assert.equal(player.active, true);
-  assert.equal(player.node !== oldNode, true);
+    async resume() {}
+    createGain() {
+      return { gain: { value: 1, setTargetAtTime() {} }, connect() {}, disconnect() {} };
+    }
+    async close() { this.closed = true; }
+  }
+  class FakeAudioWorkletNode {
+    constructor() {
+      this.port = { onmessage: null, postMessage() {} };
+    }
+    connect() {}
+    disconnect() {}
+  }
+  class FakeWorker {
+    constructor() { workers.push(this); }
+    postMessage() {}
+    terminate() {}
+  }
+
+  globalThis.AudioContext = FakeAudioContext;
+  globalThis.AudioWorkletNode = FakeAudioWorkletNode;
+  globalThis.Worker = FakeWorker;
+  player.file = { name: "race.bds" };
+  player.info = { sampleRate: 48_000, frameCount: 48_000 };
+  player.supported = true;
+  player.onEnded = () => { endedCalls += 1; };
+
+  try {
+    await player.start();
+    const oldNode = player.node;
+    const oldHandler = oldNode.port.onmessage;
+    assert.equal(typeof oldHandler, "function");
+
+    await player.stop("", { silent: true });
+    await player.start();
+    const newNode = player.node;
+    const newWorker = player.worker;
+    assert.notEqual(newNode, oldNode);
+    assert.equal(player.active, true);
+
+    oldHandler({ data: { type: "ended", playedFrames: 48_000, underruns: 0 } });
+
+    assert.equal(player.active, true);
+    assert.equal(player.node, newNode);
+    assert.equal(player.worker, newWorker);
+    assert.equal(endedCalls, 0);
+    assert.equal(contexts[0].closed, true);
+    assert.equal(contexts[1].closed, false);
+  } finally {
+    await player.stop("", { silent: true });
+    globalThis.AudioContext = originalAudioContext;
+    globalThis.AudioWorkletNode = originalAudioWorkletNode;
+    globalThis.Worker = originalWorker;
+  }
 });

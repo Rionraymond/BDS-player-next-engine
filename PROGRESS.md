@@ -93,3 +93,15 @@ Branch: main
 - CI runs 52421773803 (lifecycle hardening) and 52421807219 (README clarification) both reached the Node test stage and failed the same new pause/resume regression assertion; 29 of 30 tests passed.
 - The runtime correctly posts a `stop` message to the active output node during teardown. The test incorrectly expected no message at all, conflating the expected teardown command with a stale `play` resume command.
 - Corrected the assertion to require exactly the teardown `stop` message. The key regression condition remains: no stale `play` command is emitted after resume resolves. Both failed runs are recorded as failed; this correction requires a fresh CI run.
+
+
+## Deeper output-callback regression validation
+- Code review found the earlier stale-output test manually recreated the generation/node guard instead of exercising the actual handler installed by `start()`. That test could pass even if production handler wiring regressed.
+- Replaced it with an integration-style unit test using fake AudioContext, AudioWorkletNode, and Worker instances. The test captures the real handler from the first session, stops it, starts a second session, then delivers a stale `ended` event and verifies the second session remains active and its worker/node remain untouched.
+- This is a test-quality improvement only; no runtime behavior changed. CI validation is pending.
+
+## Manual code-review findings (not device-qualified)
+- Sequential worker decode is preserved: parallel file reads are transferred in offset order, and worker decode/finish tasks are chained.
+- CRC32 coverage is checked against exact contiguous payload offsets; final comparison and neutral padding validation occur before playback is reported complete, not before early audio is heard.
+- Stop invalidates playback generations and discards late prefetch completions; worker/output callbacks are generation-scoped.
+- Remaining qualification gaps: real browser audio output, long-duration playback under memory pressure, browser-specific AudioContext rate behavior, and audio-fidelity measurements. These cannot be established by Node CI alone.
