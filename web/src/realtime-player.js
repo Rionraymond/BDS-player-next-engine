@@ -148,7 +148,12 @@ export class BdsRealtimePlayer {
       if (generation !== this.generation || !this.active || this.context !== context) return;
       this.node.connect(this.gain);
       this.gain.connect(context.destination);
-      this.node.port.onmessage = (event) => this._handleWorkletMessage(event.data);
+      const outputNode = this.node;
+      this.node.port.onmessage = (event) => {
+        if (generation === this.generation && this.node === outputNode) {
+          this._handleWorkletMessage(event.data);
+        }
+      };
 
       this.worker = new Worker(new URL("./encoder.worker.js", import.meta.url), { type: "module" });
       this.worker.onmessage = (event) => this._handleWorkerMessage(event.data);
@@ -181,13 +186,18 @@ export class BdsRealtimePlayer {
 
   async togglePause() {
     if (!this.active || !this.node || !this.context || this.loading) return;
+    const generation = this.generation;
+    const context = this.context;
+    const node = this.node;
     if (this.playing) {
       this.node.port.postMessage({ type: "pause" });
       this.playing = false;
       this.onStatus("Playback paused.");
     } else {
-      await this.context.resume();
-      this.node.port.postMessage({ type: "play" });
+      await context.resume();
+      if (generation !== this.generation || !this.active
+          || this.context !== context || this.node !== node) return;
+      node.port.postMessage({ type: "play" });
       this.playing = true;
       this.onStatus("Playback resumed.");
     }

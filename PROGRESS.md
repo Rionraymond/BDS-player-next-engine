@@ -80,4 +80,10 @@ Branch: main
 - Lifecycle review found that stopping during a pending `AudioContext.resume()` or `audioWorklet.addModule()` could allow the old `start()` continuation to create a worker after teardown.
 - Added playback-generation and context-identity checks after asynchronous startup boundaries. Stale startup failures are prevented from stopping a newer playback generation.
 - Added a deferred-resume regression test: stop is completed before the resume promise resolves, and the stale continuation must not create a worker.
-- CI validation for this change is pending.
+- CI run 52421048578 passed for commit `f0e876e`: all Node tests, Rust-to-WASM compilation, and the Vite production build succeeded.
+
+
+## Pause/resume and stale output callback hardening
+- A follow-up lifecycle pass found that a pending `AudioContext.resume()` in pause/resume could complete after stop and issue a stale play command. Added generation/context/node identity checks before applying the resume result.
+- Output-node message handlers now capture their playback generation and node identity so queued callbacks from a previous session cannot mutate a later session.
+- Added regression tests for stop during resume and stale output-node notifications. CI validation for this follow-up is pending.

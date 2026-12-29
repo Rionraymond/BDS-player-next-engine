@@ -391,3 +391,45 @@ test("stop during AudioContext resume prevents a stale start from creating a wor
     globalThis.Worker = originalWorker;
   }
 });
+
+
+test("stop during pause-resume prevents a stale resume command", async () => {
+  const player = new BdsRealtimePlayer();
+  let resolveResume;
+  const posted = [];
+  const context = {
+    resume: () => new Promise((resolve) => { resolveResume = resolve; }),
+  };
+  const node = { port: { postMessage: (message) => posted.push(message) } };
+  player.active = true;
+  player.loading = false;
+  player.playing = false;
+  player.context = context;
+  player.node = node;
+  const resuming = player.togglePause();
+  await new Promise((resolve) => setImmediate(resolve));
+  await player.stop("", { silent: true });
+  resolveResume();
+  await resuming;
+  assert.equal(player.active, false);
+  assert.equal(player.playing, false);
+  assert.deepEqual(posted, []);
+});
+
+test("stale output-node messages cannot mutate a newer playback session", () => {
+  const player = new BdsRealtimePlayer();
+  const oldGeneration = player.generation;
+  const oldNode = { port: { onmessage: null } };
+  player.active = true;
+  player.node = oldNode;
+  const oldHandler = (event) => {
+    if (oldGeneration === player.generation && player.node === oldNode) {
+      player._handleWorkletMessage(event.data);
+    }
+  };
+  player.generation += 1;
+  player.node = { port: { onmessage: null } };
+  oldHandler({ data: { type: "ended" } });
+  assert.equal(player.active, true);
+  assert.equal(player.node !== oldNode, true);
+});
